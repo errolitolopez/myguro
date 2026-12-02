@@ -8,7 +8,7 @@ from myguro.database import get_db
 from myguro.domain.accounts import ACCOUNT_ROLES, GRADES
 from myguro.errors import ValidationError, say
 from myguro.exports import login_details_xlsx_bytes
-from myguro.imports import read_student_rows, template_xlsx_bytes
+from myguro.imports import read_gender_rows, read_student_rows, template_xlsx_bytes
 from myguro.services import AccountService, SettingsService
 from myguro.web.security import current_user, json_body, role_required_api, role_required_page
 
@@ -153,3 +153,15 @@ def api_import_students():
     return jsonify(result)
 
 
+
+@bp.post("/api/users/gender-import")
+@role_required_api("admin")
+def api_import_genders():
+    """Set existing students' gender from a class list (.xlsx, form field "file"). dry_run=1 only checks it."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose an Excel file (.xlsx).")
+    result = service().import_genders(read_gender_rows(upload.read()), dry_run=request.form.get("dry_run") == "1")
+    for problem in result["errors"]:  # data, not raised errors: say them in the person's language
+        problem["message"] = say(problem["message"])
+    return jsonify(result)

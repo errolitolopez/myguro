@@ -13,6 +13,7 @@ KNOWN_DYNAMIC = {
     ("myguro/errors.py", "say(error.message)"), ("myguro/errors.py", "say(api_message)"),  # already translated
     ("myguro/imports.py", "header_message"), ("myguro/imports.py", "empty_message"),
     ("myguro/imports.py", "too_many_message"),  # given by the caller: the student import and its header help
+    ("myguro/imports.py", "GENDER_LIST_HEADER_MESSAGE"),  # a constant: the class list needs names and a Gender column
     ("myguro/services/chat.py", "rules.CHAT_FULL_MESSAGE"),  # a constant
     ("myguro/services/results.py", "message"),  # a parameter: "Not found." and the like
     ("myguro/domain/accounts.py", "NAME_FORMAT_HELP"),

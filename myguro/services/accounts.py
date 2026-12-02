@@ -1,9 +1,9 @@
 from werkzeug.security import generate_password_hash
 
 from myguro.domain.accounts import (
-    ACCOUNT_ROLES, MAX_SECTION_LENGTH, check_new_account_password, clean_gender, clean_grade_section,
+    ACCOUNT_ROLES, GENDERS, MAX_SECTION_LENGTH, check_new_account_password, clean_gender, clean_grade_section,
     clean_middle_initial, clean_person_name, clean_username, display_name, gender_from_text, grade_from_text,
-    make_temp_password, name_from_request, split_full_name, suggest_username,
+    make_temp_password, name_from_request, name_key, split_full_name, suggest_username,
 )
 from myguro.domain.text import clean_name, like_pattern, plural
 from myguro.errors import NotFoundError, ValidationError
@@ -366,6 +366,83 @@ class AccountService(Service):
         return {"row": number, "name": display_name(last, first, middle), "last_name": last, "first_name": first,
                 "middle_initial": middle, "gender": gender, "username": username, "grade": grade,
                 "section": section, "password": password}
+
+    def import_genders(self, rows, dry_run):
+        """Set the gender of existing students from a class list: rows [(row number, {name, last_name, first_name,
+        middle_initial, gender})] from read_gender_rows. Each row is matched to one student by the whole name
+        ("Last, First M.", ignoring capitals, dots and commas), else by last + first name (a list without the
+        middle initial). A row that matches no student, or two students with the same name, is listed and
+        skipped; the admin sets those by hand. A row without a name or a gender, or a second row for the same
+        student, is a problem: with any problem nothing is changed (all or nothing, like the student import).
+        dry_run only checks (the preview).
+
+        Returns {updated, changes, unchanged, not_found, same_name, errors}: changes are the students whose gender
+        will change (or changed), with the gender they had ("" = not set) and the new one."""
+        by_name, by_last_first = {}, {}
+        for student in self.users.students_for_matching():
+            by_name.setdefault(name_key(student["name"]), []).append(student)
+            by_last_first.setdefault(name_key(f"{student['last_name']} {student['first_name']}"), []).append(student)
+
+        errors, changes, unchanged, not_found, same_name = [], [], [], [], []
+        first_row = {}  # student id -> the row that matched them first
+        for number, record in rows:
+            try:
+                name, gender = self.clean_gender_row(record)
+            except ValidationError as problem:
+                errors.append({"row": number, "message": problem.message})
+                continue
+            matches = by_name.get(name_key(name)) or self.match_last_first(name, by_last_first)
+            if not matches:
+                not_found.append({"row": number, "name": name})
+                continue
+            if len(matches) > 1:
+                same_name.append({"row": number, "name": name})
+                continue
+            student = matches[0]
+            if student["id"] in first_row:
+                errors.append({"row": number, "message": f"The same student as row {first_row[student['id']]}."})
+                continue
+            first_row[student["id"]] = number
+            item = {"row": number, "id": student["id"], "name": student["name"], "username": student["username"],
+                    "grade": student["grade"], "section": student["section"], "was": student["gender"],
+                    "gender": gender}
+            (unchanged if student["gender"] == gender else changes).append(item)
+
+        if errors:
+            return {"updated": False, "changes": [], "unchanged": 0, "not_found": [], "same_name": [],
+                    "errors": errors}
+        result = {"updated": False, "changes": changes, "unchanged": len(unchanged), "not_found": not_found,
+                  "same_name": same_name, "errors": []}
+        if dry_run or not changes:
+            return result
+        for gender in GENDERS:
+            self.users.set_gender_many([item["id"] for item in changes if item["gender"] == gender], gender)
+        self.log("account.genders_imported", "accounts",
+                 f"Set the gender of {plural(len(changes), 'student')} from a class list.", ("user", None, ""))
+        self.commit()
+        return {**result, "updated": True}
+
+    @staticmethod
+    def clean_gender_row(record):
+        """(name as written, "male" or "female") from one class list row. The name is one "Last, First M." text,
+        or put together from Last name / First name / Middle initial columns."""
+        name = clean_name(record.get("name"))
+        if not name and (record.get("last_name") or record.get("first_name")):
+            name = display_name(clean_name(record.get("last_name")), clean_name(record.get("first_name")),
+                                clean_middle_initial(record.get("middle_initial")))
+        if not name:
+            raise ValidationError("The name is missing.")
+        return name, gender_from_text(record.get("gender"))
+
+    @staticmethod
+    def match_last_first(name, by_last_first):
+        """The students with this last + first name, for a list written without (or with another) middle initial.
+        [] when the name can't be split into Last, First."""
+        try:
+            last, first, _ = split_full_name(name)
+        except ValidationError:
+            return []
+        return by_last_first.get(name_key(f"{last} {first}"), [])
 
     def free_username(self, first_name, last_name, used):
         """A username made from the name that nobody has: jdelacruz, jdelacruz2, jdelacruz3..."""

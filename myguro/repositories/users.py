@@ -217,6 +217,12 @@ class UserRepository(Repository):
                                 "FROM users WHERE role = 'student' ORDER BY id DESC")
         }
 
+    def students_for_matching(self):
+        """Every student with what a class list is matched on (name, last and first name) and what the preview
+        shows."""
+        return self.all("SELECT id, name, last_name, first_name, username, grade, section, gender FROM users "
+                        "WHERE role = 'student' ORDER BY id")
+
     def count(self, role, active_only=False):
         return self.value("SELECT COUNT(*) FROM users WHERE role = ?" + (" AND active = 1" if active_only else ""),
                           (role,))

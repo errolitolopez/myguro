@@ -155,6 +155,12 @@ def clean_gender(value):
     return gender
 
 
+def name_key(text):
+    """A name as it is compared with a class list: no capitals, dots or commas, single spaces.
+    name_key("Mateto, Noel Jr. B.") -> "mateto noel jr b" (the same for "MATETO, Noel Jr B")."""
+    return " ".join(re.sub(r"[.,]", " ", clean_name(text)).casefold().split())
+
+
 def gender_from_text(value):
     """A gender as people type it in a spreadsheet: "Male", "MALE", "M", "Lalaki", "F", "Babae"...
     Returns "male" or "female", or ValidationError (it is required)."""

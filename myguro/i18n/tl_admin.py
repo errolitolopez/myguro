@@ -11,6 +11,23 @@ ADMIN = {
     "Create account": "Gumawa ng account",
     "Deactivate": "I-deactivate",
     "Edit details": "I-edit ang details",
+    # --- Update gender from Excel ---
+    "Update gender from Excel": "I-update ang kasarian mula sa Excel",
+    "Update": "I-update",
+    "Update {students}": "I-update ang {students}",
+    "Nothing was changed.": "Walang binago.",
+    ". Nothing is saved until you press Update.": ". Walang mase-save hangga't hindi mo pinipindot ang Update.",
+    "Use a class list with one student per row: a name column (Name or Student, written Last name, First name M.) and a Gender column (Male or Female; M or F works too).":
+        "Gumamit ng class list na may isang estudyante bawat row: isang column ng pangalan (Name o Student, nakasulat na Apelyido, Pangalan M.) at isang Gender column (Male o Female; puwede rin ang M o F).",
+    "Students are found by their name. Nobody is added: names with no account are listed and skipped.":
+        "Hinahanap ang mga estudyante ayon sa pangalan. Walang idinadagdag: ang mga pangalang walang account ay ililista at lalaktawan.",
+    "Gender updated for {students}.": "Na-update ang kasarian ng {students}.",
+    "Nothing to change.": "Walang babaguhin.",
+    "{students} will be updated. Check the list, then press Update.": "{students} ang ia-update. Tingnan ang listahan, saka pindutin ang Update.",
+    "{count} already have this gender.": "{count} ang may ganitong kasarian na.",
+    "Row {row}: {name} — no student with this name": "Row {row}: {name} — walang estudyanteng may ganitong pangalan",
+    "Row {row}: {name} — two or more students have this name": "Row {row}: {name} — dalawa o higit pang estudyante ang may ganitong pangalan",
+    "Skipped: {count}. Set their gender by hand (tap the student).": "Nilaktawan: {count}. Itakda ang kasarian nila nang mano-mano (i-tap ang estudyante).",
     "Gender": "Kasarian",
     "Male": "Lalaki",
     "Female": "Babae",

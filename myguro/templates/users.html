@@ -35,6 +35,9 @@
     <button class="btn btn-outline-success btn-input-height text-nowrap bi bi-file-earmark-arrow-up" data-bs-toggle="modal" data-bs-target="#import-modal">
       {{ _("Import from Excel") }}
     </button>
+    <button class="btn btn-outline-success btn-input-height text-nowrap bi bi-gender-ambiguous" data-bs-toggle="modal" data-bs-target="#gender-import-modal">
+      {{ _("Update gender from Excel") }}
+    </button>
     {% endif %}
   </div>
 
@@ -236,7 +239,7 @@
 </div>
 
 {% include "_login_details_modal.html" %}
-{% if role == "student" %}{% include "_import_students_modal.html" %}{% include "_batch_edit_modal.html" %}{% include "_batch_delete_modal.html" %}{% include "_batch_password_modal.html" %}{% endif %}
+{% if role == "student" %}{% include "_import_students_modal.html" %}{% include "_batch_edit_modal.html" %}{% include "_batch_delete_modal.html" %}{% include "_batch_password_modal.html" %}{% include "_gender_import_modal.html" %}{% endif %}
 {% endblock %}
 
 {% block scripts %}
@@ -245,5 +248,6 @@
 {% if role == "student" %}
 <script src="{{ url_for('static', filename='js/student-import.js') }}"></script>
 <script src="{{ url_for('static', filename='js/batch-edit.js') }}"></script>
+<script src="{{ url_for('static', filename='js/gender-import.js') }}"></script>
 {% endif %}
 {% endblock %}

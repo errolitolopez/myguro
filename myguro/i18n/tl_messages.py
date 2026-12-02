@@ -50,6 +50,10 @@ MESSAGES = {
     "Choose grades from the list.": "Pumili ng mga grade mula sa listahan.",
     "Choose a grade, section or gender to change.": "Pumili ng grade, section o kasarian na babaguhin.",
     "Choose a gender.": "Pumili ng kasarian.",
+    "The name is missing.": "Walang pangalan.",
+    "The same student as row {value}.": "Parehong estudyante ng row {value}.",
+    "The file needs a column of names (\"Name\", \"Student\", or \"Last name\" and \"First name\") and a Gender column.":
+        "Kailangan ng file ang isang column ng pangalan (\"Name\", \"Student\", o \"Last name\" at \"First name\") at isang Gender column.",
     "Gender must be Male or Female.": "Ang kasarian ay dapat Male o Female.",
     "{grade} is disabled. Choose another grade (Settings page).": "Naka-disable ang {grade}. Pumili ng ibang grade (Settings page).",
     "Section can be at most {MAX_SECTION_LENGTH} characters.": "Ang section ay hanggang {MAX_SECTION_LENGTH} na characters lang.",

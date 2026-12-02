@@ -51,7 +51,7 @@ TRANSLATED_FILES = [
     "myguro/templates/_gender_field.html",
     "myguro/templates/_login_details_modal.html", "myguro/templates/_person_name_fields.html",
     "myguro/templates/_grade_section_fields.html", "myguro/static/js/users.js", "myguro/static/js/batch-edit.js",
-    "myguro/static/js/student-import.js",
+    "myguro/static/js/student-import.js", "myguro/static/js/gender-import.js", "myguro/templates/_gender_import_modal.html",
     # Admin: settings, schedule, log, feedback totals
     "myguro/templates/settings.html", "myguro/templates/system_settings.html", "myguro/static/js/settings.js", "myguro/static/js/teacher-settings.js", "myguro/templates/maintenance.html", "myguro/templates/schedule.html",
     "myguro/static/js/schedule.js", "myguro/templates/log.html", "myguro/static/js/log.js",

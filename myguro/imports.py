@@ -1,9 +1,10 @@
-"""Reading students from an uploaded Excel file, and the template to fill in.
+"""Reading students from an uploaded Excel file, and the template to fill in; and reading a class list to update
+the students' gender.
 
 Students: Last name, First name, Middle initial (optional) columns, or one Name column, and Gender.
 
 Only the reading is here (rows of text by column); the rules for each student are in
-services/accounts.py (AccountService.import_students). Activity sheets use Word, not Excel (docx_files.py).
+services/accounts.py (AccountService.import_students, AccountService.import_genders). Activity sheets use Word, not Excel (docx_files.py).
 """
 
 import io
@@ -14,7 +15,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from myguro.config import GENERATED_BY
-from myguro.domain.accounts import GRADES
+from myguro.domain.accounts import GENDER_WORDS, GRADES
 from myguro.errors import ValidationError
 
 MAX_ROWS = 1000
@@ -138,3 +139,77 @@ def template_xlsx_bytes(grades=GRADES):
     workbook.save(output)
     return output.getvalue()
 
+
+# --- Gender from a class list ------------------------------------------------------------------
+
+# Column names in a class list, lowercased -> the field. A class list from a gradebook or DepEd's SF1 often names the
+# name column "Student" or "Learner", and may leave the gender column without a name (see gender_column).
+GENDER_LIST_HEADERS = {
+    "name": "name", "full name": "name", "student": "name", "student name": "name", "students": "name",
+    "learner": "name", "learner's name": "name", "learners": "name", "name of learner": "name",
+    "last name": "last_name", "lastname": "last_name", "surname": "last_name", "family name": "last_name",
+    "first name": "first_name", "firstname": "first_name", "given name": "first_name",
+    "middle initial": "middle_initial", "mi": "middle_initial", "m.i.": "middle_initial", "middle name": "middle_initial",
+    "gender": "gender", "sex": "gender",
+}
+# The header can be below a title or the school's name: it is looked for in the first rows only.
+HEADER_SEARCH_ROWS = 10
+GENDER_LIST_HEADER_MESSAGE = ('The file needs a column of names ("Name", "Student", or "Last name" and "First name") '
+                              'and a Gender column.')
+
+
+def gender_column(rows, taken):
+    """The column (index) of a class list whose filled cells are all a gender (Male, F, Babae...), for a file whose
+    gender column has no name. None if there is no such column. taken = columns that are already something else."""
+    width = max((len(row) for row in rows), default=0)
+    for index in range(width):
+        if index in taken:
+            continue
+        values = [cell_text(row[index]).lower().rstrip(".") for row in rows if index < len(row)]
+        values = [value for value in values if value]
+        if values and all(value in GENDER_WORDS for value in values):
+            return index
+    return None
+
+
+def read_gender_rows(content):
+    """[(row number, {name, last_name, first_name, middle_initial, gender})] from a class list (.xlsx, bytes): one
+    student per row, the name in one column ("Last, First M.") or in Last name / First name columns, and the gender.
+    Row numbers are as Excel shows them; rows with no name and no gender are skipped (blank lines, totals)."""
+    try:
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError):
+        raise ValidationError("This is not an Excel .xlsx file. In Excel, use Save As → "
+                              "Excel Workbook (.xlsx).") from None
+    rows = list(workbook.worksheets[0].iter_rows(values_only=True, max_row=MAX_ROWS + HEADER_SEARCH_ROWS + 1))
+    workbook.close()
+
+    # The header: the first row (of the first few) that names a column of names
+    for header_index, header in enumerate(rows[:HEADER_SEARCH_ROWS]):
+        columns = {}
+        for index, value in enumerate(header):
+            field = GENDER_LIST_HEADERS.get(cell_text(value).lower())
+            if field and field not in columns:
+                columns[field] = index
+        if "name" in columns or {"last_name", "first_name"} <= set(columns):
+            break
+    else:
+        raise ValidationError(GENDER_LIST_HEADER_MESSAGE)
+    body = rows[header_index + 1:]
+    if "gender" not in columns:
+        found = gender_column(body, set(columns.values()))
+        if found is None:
+            raise ValidationError(GENDER_LIST_HEADER_MESSAGE)
+        columns["gender"] = found
+
+    records = []
+    for number, values in enumerate(body, start=header_index + 2):
+        record = {field: cell_text(values[index]) if index < len(values) else "" for field, index in columns.items()}
+        record.setdefault("name", "")
+        if any(record.values()):
+            records.append((number, record))
+            if len(records) > MAX_ROWS:
+                raise ValidationError(f"The file has more than {MAX_ROWS} students. Split it into smaller files.")
+    if not records:
+        raise ValidationError("The file has no students.")
+    return records
