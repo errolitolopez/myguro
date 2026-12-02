@@ -155,6 +155,24 @@ def clean_gender(value):
     return gender
 
 
+# The groups of a class list, in order: boys, then girls, then students whose gender is not set yet (as DepEd's
+# class records list them). (stored gender, label)
+GENDER_GROUPS = (("male", "Male"), ("female", "Female"), ("", "No gender set"))
+GENDER_GROUP_ORDER = {gender: index for index, (gender, _) in enumerate(GENDER_GROUPS)}
+
+
+def class_list_order(person):
+    """Sort key for a class list: Male A to Z, then Female A to Z, then no gender set A to Z (by "Last, First M.")."""
+    return GENDER_GROUP_ORDER.get(person.get("gender") or "", len(GENDER_GROUPS)), person["name"].lower()
+
+
+def gender_groups(people):
+    """[(label, [people])] of a list already sorted by class_list_order: one group per gender that has someone."""
+    return [(label, [person for person in people if (person.get("gender") or "") == gender])
+            for gender, label in GENDER_GROUPS
+            if any((person.get("gender") or "") == gender for person in people)]
+
+
 def name_key(text):
     """A name as it is compared with a class list: no capitals, dots or commas, single spaces.
     name_key("Mateto, Noel Jr. B.") -> "mateto noel jr b" (the same for "MATETO, Noel Jr B")."""

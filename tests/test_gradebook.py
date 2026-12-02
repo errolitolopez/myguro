@@ -80,3 +80,27 @@ def test_gradebook_is_the_teachers_own_and_exports_work(teacher, other_teacher):
     assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
     assert teacher.get(f"/classes/{class_id}/gradebook.csv").status_code == 302
     assert other_teacher.get(f"/classes/{class_id}/gradebook.xlsx").status_code == 302
+
+
+def test_students_are_grouped_male_then_female_then_no_gender(teacher, app):
+    from myguro.database import get_db
+    class_id, students = setup_book(teacher)[:2]
+    with app.app_context():  # one student made before gender was asked for
+        get_db().execute("UPDATE users SET gender = '' WHERE id = ?", (students[0]["id"],))
+        get_db().commit()
+    book = teacher.get(f"/api/classes/{class_id}/gradebook").get_json()
+    genders = [student["gender"] for student in book["students"]]
+    assert genders == sorted(genders, key=["male", "female", ""].index) and genders[-1] == ""
+    for gender in ("male", "female"):  # A to Z inside each group
+        names = [student["name"].lower() for student in book["students"] if student["gender"] == gender]
+        assert names == sorted(names)
+
+    sheet = load_workbook(io.BytesIO(teacher.get(f"/classes/{class_id}/gradebook.xlsx").data)).active
+    rows = [[cell.value for cell in row] for row in sheet.iter_rows()]
+    labels = [row[1] for row in rows if isinstance(row[1], str) and row[1].split(" (")[0] in
+              ("MALE", "FEMALE", "NO GENDER SET")]
+    counts = [genders.count(gender) for gender in ("male", "female", "")]
+    assert labels == [f"MALE ({counts[0]})", f"FEMALE ({counts[1]})", "NO GENDER SET (1)"]
+    first_female = next(index for index, row in enumerate(rows) if row[1] == labels[1]) + 1
+    assert rows[first_female][0] == 1  # each group is numbered from 1
+    assert teacher.get(f"/classes/{class_id}/gradebook.pdf").data.startswith(b"%PDF")

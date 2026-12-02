@@ -16,6 +16,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from myguro.config import GENERATED_BY
+from myguro.domain.accounts import gender_groups
 from myguro.domain.richtext import rich_to_text
 
 FONTS_DIR = os.path.join(os.path.dirname(__file__), "fonts")
@@ -266,7 +267,9 @@ def results_pdf_bytes(data, teacher, exported_at, timezone_info):
 
 
 # --- Class gradebook ----------------------------------------------------------------
-# One row per student, one column per activity given to the class (GradebookService.gradebook).
+# One row per student, one column per activity given to the class (GradebookService.gradebook). The students come
+# in groups, Male, then Female, then No gender set, each with a label row and numbered from 1 (as DepEd's class
+# records do).
 
 def gradebook_cell_text(cell):
     """What a gradebook cell says: "8/10" ("8/10*" when short answers are still unchecked),
@@ -310,16 +313,21 @@ def gradebook_xlsx_bytes(data, teacher, exported_at, timezone_info):
         cell.fill = PatternFill("solid", fgColor="E9ECEF")
         cell.alignment = Alignment(wrap_text=True, vertical="top")
 
-    for number, student in enumerate(data["students"], start=1):
-        row = [number, student["name"], student["username"], student["grade"], student["section"]]
-        for cell in student["cells"]:
-            if cell is not None and cell["earned"] is not None:
-                row.append(cell["earned"])
-            else:
-                row.append(gradebook_cell_text(cell))
-        row += [f"{student['submitted']} of {len([c for c in student['cells'] if c is not None])}",
-                student["average"] if student["average"] is not None else ""]
-        sheet.append(row)
+    for label, students in gender_groups(data["students"]):
+        sheet.append(["", f"{label.upper()} ({len(students)})"])
+        for cell in sheet[sheet.max_row]:
+            cell.font = Font(bold=True)
+            cell.fill = PatternFill("solid", fgColor="F8F9FA")
+        for number, student in enumerate(students, start=1):
+            row = [number, student["name"], student["username"], student["grade"], student["section"]]
+            for cell in student["cells"]:
+                if cell is not None and cell["earned"] is not None:
+                    row.append(cell["earned"])
+                else:
+                    row.append(gradebook_cell_text(cell))
+            row += [f"{student['submitted']} of {len([c for c in student['cells'] if c is not None])}",
+                    student["average"] if student["average"] is not None else ""]
+            sheet.append(row)
 
     sheet.append(["", "Class average %", "", "", ""]
                  + [activity["average"] if activity["average"] is not None else "" for activity in activities])
@@ -365,15 +373,18 @@ def gradebook_pdf_bytes(data, teacher, exported_at, timezone_info):
     pdf.table_row([(title, width, "L" if align == "L" else "C") for title, width, align in header],
                   bold=True, fill=True)
 
-    for number, student in enumerate(data["students"], start=1):
-        place = " - ".join(filter(None, [student["grade"], student["section"]]))
-        given = len([cell for cell in student["cells"] if cell is not None])
-        row = [(number, fixed_start[0][1], "R"), (student["name"], fixed_start[1][1], "L"),
-               (place, fixed_start[2][1], "L")]
-        row += [(gradebook_cell_text(cell), column, "C") for cell in student["cells"]]
-        row += [(f"{student['submitted']}/{given}", fixed_end[0][1], "C"),
-                ("" if student["average"] is None else student["average"], fixed_end[1][1], "R")]
-        pdf.table_row(row)
+    for label, students in gender_groups(data["students"]):
+        # Not bold: only a bold row skips the header that repeats on a new page, and this label needs it
+        pdf.table_row([(f"{label.upper()} ({len(students)})", pdf.epw, "L")], fill=True)
+        for number, student in enumerate(students, start=1):
+            place = " - ".join(filter(None, [student["grade"], student["section"]]))
+            given = len([cell for cell in student["cells"] if cell is not None])
+            row = [(number, fixed_start[0][1], "R"), (student["name"], fixed_start[1][1], "L"),
+                   (place, fixed_start[2][1], "L")]
+            row += [(gradebook_cell_text(cell), column, "C") for cell in student["cells"]]
+            row += [(f"{student['submitted']}/{given}", fixed_end[0][1], "C"),
+                    ("" if student["average"] is None else student["average"], fixed_end[1][1], "R")]
+            pdf.table_row(row)
 
     average_row = [("", fixed_start[0][1], "R"), ("Class average %", fixed_start[1][1], "L"),
                    ("", fixed_start[2][1], "L")]

@@ -1,6 +1,7 @@
 // Class gradebook (teacher): a row per student, a column per activity given to the class, the
 // score that counts in each cell and the student's average. Tapping a score opens the checking
-// page; tapping an activity name opens its results.
+// page; tapping an activity name opens its results. The server sends the students Male A to Z, then Female, then
+// those with no gender set; each group gets a label row here.
 
 const classId = document.querySelector("main").dataset.classId;
 let book = null; // from /api/classes/<id>/gradebook
@@ -55,6 +56,40 @@ function scoreCell(student, cell, activity) {
   return td;
 }
 
+// The label of a student's group: genderGroup({ gender: "female" }) -> "Female"
+function genderGroup(student) {
+  return student.gender === "male" ? t("Male") : student.gender === "female" ? t("Female") : t("No gender set");
+}
+
+// A label row across the table at the start of a group: "Male (11)".
+function groupRow(label, count, columns) {
+  const row = el("tr", "table-light");
+  const cell = el("th", "text-uppercase small", `${label} (${count})`);
+  cell.colSpan = columns;
+  cell.scope = "colgroup";
+  row.append(cell);
+  return row;
+}
+
+// The student's row: name (and grade - section), a cell per activity, done and average.
+function studentRow(student) {
+  const row = el("tr");
+  const name = el("td", "text-nowrap");
+  // The name opens the student's record: everything this teacher gave them, across classes.
+  const nameText = el("a", "d-block fw-semibold text-truncate gb-name text-reset", student.name);
+  nameText.href = `/my-students/${student.id}`;
+  nameText.title = student.name;
+  name.append(nameText);
+  const place = [student.grade, student.section].filter(Boolean).join(" - ");
+  if (place) name.append(el("div", "d-none d-sm-block text-body-secondary", place));
+  row.append(name);
+  student.cells.forEach((cell, index) => row.append(scoreCell(student, cell, book.activities[index])));
+  const given = student.cells.filter((cell) => cell !== null).length;
+  row.append(el("td", "text-center d-none d-sm-table-cell", `${student.submitted}/${given}`),
+    el("td", "text-center fw-semibold", student.average === null ? "–" : `${student.average}%`));
+  return row;
+}
+
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const students = book.students.filter((student) =>
@@ -83,23 +118,17 @@ function render() {
     return;
   }
 
-  body.replaceChildren(...students.map((student) => {
-    const row = el("tr");
-    const name = el("td", "text-nowrap");
-    // The name opens the student's record: everything this teacher gave them, across classes.
-    const nameText = el("a", "d-block fw-semibold text-truncate gb-name text-reset", student.name);
-    nameText.href = `/my-students/${student.id}`;
-    nameText.title = student.name;
-    name.append(nameText);
-    const place = [student.grade, student.section].filter(Boolean).join(" - ");
-    if (place) name.append(el("div", "d-none d-sm-block text-body-secondary", place));
-    row.append(name);
-    student.cells.forEach((cell, index) => row.append(scoreCell(student, cell, book.activities[index])));
-    const given = student.cells.filter((cell) => cell !== null).length;
-    row.append(el("td", "text-center d-none d-sm-table-cell", `${student.submitted}/${given}`),
-      el("td", "text-center fw-semibold", student.average === null ? "–" : `${student.average}%`));
-    return row;
-  }));
+  // Students arrive grouped (Male, Female, No gender set): a label row before each group that has a match.
+  const rows = [];
+  students.forEach((student, index) => {
+    const label = genderGroup(student);
+    if (index === 0 || genderGroup(students[index - 1]) !== label) {
+      const count = students.filter((other) => genderGroup(other) === label).length;
+      rows.push(groupRow(label, count, book.activities.length + 3));
+    }
+    rows.push(studentRow(student));
+  });
+  body.replaceChildren(...rows);
 
   const total = el("tr", "fw-semibold");
   total.append(el("td", "", t("Class avg")));

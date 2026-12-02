@@ -33,6 +33,7 @@ ADMIN = {
     "Female": "Babae",
     "Not set": "Wala pa",
     "Gender not set": "Wala pang kasarian",
+    "No gender set": "Walang kasarian",
     "Gender not set:": "Wala pang kasarian:",
     "Not set yet. Choose one to save the changes.": "Wala pa. Pumili ng isa para ma-save ang mga pagbabago.",
     "Filters": "Mga filter",

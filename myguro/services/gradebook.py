@@ -1,4 +1,5 @@
 from myguro.domain import scoring
+from myguro.domain.accounts import class_list_order
 from myguro.services.base import Service
 from myguro.services.classes import ClassService
 from myguro.services.presenters import class_json, user_json
@@ -11,7 +12,8 @@ class GradebookService(Service):
     def gradebook(self, class_id):
         """The teacher's class with one column per activity and one row per student. A cell is
         None when the student was not given that activity, else the status and the score that
-        counts (what the results page shows). Also used by the Excel/PDF exports."""
+        counts (what the results page shows). Students come Male A to Z, then Female, then those with no gender
+        set (class_list_order). Also used by the Excel/PDF exports."""
         class_row = ClassService(self.db, self.user).require(class_id)
         results = ResultsService(self.db, self.user)
 
@@ -33,7 +35,7 @@ class GradebookService(Service):
             })
             for row in data["students"]:
                 entry = by_student.setdefault(row["id"], {"person": {key: row[key] for key in (
-                    "id", "name", "username", "grade", "section")}, "cells": {}})
+                    "id", "name", "username", "grade", "section", "gender")}, "cells": {}})
                 entry["cells"][assignment["id"]] = row
 
         students = []
@@ -46,7 +48,7 @@ class GradebookService(Service):
                     scores.append(row["score"])
             students.append({**entry["person"], "cells": cells, "submitted": len(scores),
                              "average": scoring.average_percent(scores)})
-        students.sort(key=lambda student: student["name"].lower())
+        students.sort(key=class_list_order)
         return {"class": class_json(class_row), "activities": activities, "students": students}
 
     @staticmethod
