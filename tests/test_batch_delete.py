@@ -5,7 +5,7 @@ from conftest import error
 
 def new_student(admin, username):
     response = admin.post("/api/users", json={
-        "role": "student", "last_name": "Fresh", "first_name": username, "username": username,
+        "role": "student", "gender": "male", "last_name": "Fresh", "first_name": username, "username": username,
         "grade": "Grade 7", "section": "Delete",
     })
     assert response.status_code == 201

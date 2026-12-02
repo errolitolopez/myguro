@@ -49,7 +49,7 @@ def supervisors_page():
 @bp.get("/api/users")
 @role_required_api("admin")
 def api_list():
-    """?role=teacher (default) or student, ?q= search, ?grade= (empty = no grade) and ?section= and ?status= (active, pending, deactivated) and ?recovery= (yes, no) (advanced filters), ?sort= (name, name_desc, login_new, login_old), ?page= and ?per_page= (20 by default)."""
+    """?role=teacher (default) or student, ?q= search, ?grade= (empty = no grade) and ?section= and ?status= (active, pending, deactivated) and ?recovery= (yes, no) and ?gender= (male, female, none) (advanced filters), ?sort= (name, name_desc, login_new, login_old), ?page= and ?per_page= (20 by default)."""
     args = request.args
     return jsonify(service().list(
         args.get("role", "teacher"),
@@ -60,6 +60,7 @@ def api_list():
         section=args.get("section", ""),
         status=args.get("status") or None,
         recovery=args.get("recovery") or None,
+        gender=args.get("gender") or None,
         sort=args.get("sort", "name"),
     ))
 
@@ -74,7 +75,8 @@ def api_create():
 @bp.put("/api/users/batch")
 @role_required_api("admin")
 def api_batch_update():
-    """Grade and/or section of many students: {user_ids or match: {q, grade, section, status}, grade?, section?}."""
+    """Grade, section and/or gender of many students: {user_ids or match: {q, grade, section, status, recovery,
+    gender}, grade?, section?, gender?}."""
     return jsonify(updated=service().batch_update(json_body()))
 
 
@@ -149,4 +151,5 @@ def api_import_students():
     for problem in result["errors"]:  # the row problems are data, not raised errors: say them in the person's language
         problem["message"] = say(problem["message"])
     return jsonify(result)
+
 

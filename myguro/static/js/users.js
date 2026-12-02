@@ -21,6 +21,12 @@ const gradeFilter = document.getElementById("grade-filter");
 const sectionFilter = document.getElementById("section-filter");
 const statusFilter = document.getElementById("status-filter");
 const recoveryFilter = document.getElementById("recovery-filter");
+const genderFilter = document.getElementById("gender-filter");
+// The dashboard's "Gender not set" link opens the students page with ?gender=none: start with that filter.
+if (genderFilter) {
+  const fromLink = new URLSearchParams(window.location.search).get("gender");
+  if ([...genderFilter.options].some((option) => option.value === fromLink)) genderFilter.value = fromLink;
+}
 
 const addModalElement = document.getElementById("add-user-modal");
 const addModal = bootstrap.Modal.getOrCreateInstance(addModalElement);
@@ -64,7 +70,15 @@ function userItem(user) {
   username.textContent = user.username;
   const place = gradeSection(user);
   details.append(username, place ? ` · ${place}` : "", ` · ${plural(user.classes, "class", "classes")}`);
+  if (user.gender) details.append(` · ${genderLabel(user.gender)}`);
   left.append(name, details);
+  // Accounts made before gender was asked for: the admin sets it by editing them (or batch edit on Students).
+  if (!user.gender) {
+    const missing = document.createElement("span");
+    missing.className = "badge rounded-0 text-bg-warning";
+    missing.textContent = t("Gender not set");
+    left.append(missing);
+  }
   // Only logins since the app started recording them have a time; older accounts show a dash.
   // A column of its own on wide screens; on a phone it is a line under the name instead.
   const lastLogin = user.last_login_at ? formatDateTime(user.last_login_at) : "–";
@@ -121,7 +135,7 @@ function messageItem(text) {
 function filtersInUse() {
   if (!gradeFilter) return 0;
   return [gradeFilter.value !== "*", sectionFilter.value.trim() !== "",
-    statusFilter.value !== "", recoveryFilter.value !== ""]
+    statusFilter.value !== "", recoveryFilter.value !== "", genderFilter.value !== ""]
     .filter(Boolean).length;
 }
 
@@ -164,6 +178,7 @@ async function loadUsers() {
     if (sectionFilter.value.trim()) params.set("section", sectionFilter.value.trim());
     if (statusFilter.value) params.set("status", statusFilter.value);
     if (recoveryFilter.value) params.set("recovery", recoveryFilter.value);
+    if (genderFilter.value) params.set("gender", genderFilter.value);
   }
   try {
     const response = await apiFetch(`/api/users?${params}`);
@@ -219,11 +234,13 @@ if (gradeFilter) {
   gradeFilter.addEventListener("change", () => goToPage(1));
   statusFilter.addEventListener("change", () => goToPage(1));
   recoveryFilter.addEventListener("change", () => goToPage(1));
+  genderFilter.addEventListener("change", () => goToPage(1));
   document.getElementById("filter-clear").addEventListener("click", () => {
     sectionFilter.value = "";
     gradeFilter.value = "*";
     statusFilter.value = "";
     recoveryFilter.value = "";
+    genderFilter.value = "";
     // Same events the boxes send, so batch-edit.js drops "all matching" too.
     gradeFilter.dispatchEvent(new Event("change"));
   });
@@ -238,6 +255,18 @@ function gradeSectionValues(prefix) {
     grade: document.getElementById(`${prefix}-grade`).value,
     section: document.getElementById(`${prefix}-section`).value.trim(),
   };
+}
+
+// "male" / "female" from the add or edit form's radios, or "" when none is picked.
+// genderValue("add") -> "female"
+function genderValue(prefix) {
+  const picked = document.querySelector(`input[name="${prefix}-gender"]:checked`);
+  return picked ? picked.value : "";
+}
+
+// genderLabel("male") -> "Male" (in the person's language)
+function genderLabel(gender) {
+  return gender === "male" ? t("Male") : gender === "female" ? t("Female") : "";
 }
 
 // The username is suggested from the name until the admin types their own.
@@ -269,6 +298,12 @@ addForm.addEventListener("submit", async (event) => {
     document.getElementById(name.last_name ? "add-first" : "add-last").focus();
     return;
   }
+  const gender = genderValue("add");
+  if (!gender) {
+    showError("add-user-error", t("Choose a gender."));
+    document.getElementById("add-gender-male").focus();
+    return;
+  }
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
     showError("add-user-error",
       t("Username must be 3 to 30 letters, numbers, dots, dashes or underscores, with no spaces."));
@@ -287,7 +322,7 @@ addForm.addEventListener("submit", async (event) => {
     const response = await apiFetch("/api/users", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role, ...name, username, password, ...gradeSectionValues("add") }),
+      body: JSON.stringify({ role, ...name, gender, username, password, ...gradeSectionValues("add") }),
     });
     if (!response) return;
     const data = await response.json();
@@ -321,6 +356,9 @@ function openEdit(user) {
   document.getElementById("edit-user-title").textContent = user.name;
   document.getElementById("edit-username").textContent = user.username;
   setPersonName("edit", user);
+  // No radio picked for an older account without a gender: Save changes then asks for one.
+  for (const radio of document.querySelectorAll('input[name="edit-gender"]')) radio.checked = radio.value === user.gender;
+  document.getElementById("edit-gender-missing").classList.toggle("d-none", Boolean(user.gender));
   if (role === "student") {
     const gradeSelect = document.getElementById("edit-grade");
     gradeSelect.querySelectorAll("[data-kept]").forEach((option) => option.remove());
@@ -372,9 +410,15 @@ document.getElementById("edit-name-form").addEventListener("submit", async (even
     showError("edit-user-error", nameProblem);
     return;
   }
+  const gender = genderValue("edit");
+  if (!gender) {
+    showError("edit-user-error", t("Choose a gender."));
+    document.getElementById("edit-gender-male").focus();
+    return;
+  }
   const stopLoading = startLoading(editNameButton);
   if (!stopLoading) return;
-  const data = await updateUser({ ...name, ...gradeSectionValues("edit") });
+  const data = await updateUser({ ...name, gender, ...gradeSectionValues("edit") });
   stopLoading();
   if (data) editModal.hide();
 });

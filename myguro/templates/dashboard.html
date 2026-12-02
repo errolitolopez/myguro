@@ -27,6 +27,15 @@
     </div>
     <div class="card-body">
       <div class="fs-3 fw-bold stat-number" id="stat-users">–</div>
+      {% if without_gender %}
+      <!-- Accounts made before gender was asked for: each link opens that list filtered to the ones without it. -->
+      <div class="small text-warning-emphasis mt-2" id="gender-nudge">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ _("Gender not set:") }}
+        {% for role, count in without_gender %}
+        <a class="fw-semibold ms-1" href="{{ url_for('accounts.users_page', role=role, gender='none') if role == 'student' else url_for('accounts.users_page', role=role) }}">{{ _({"student": "Students", "teacher": "Teachers", "supervisor": "Supervisors"}[role]) }} ({{ count }})</a>
+        {% endfor %}
+      </div>
+      {% endif %}
     </div>
   </section>
   {% include "_holidays_widget.html" %}

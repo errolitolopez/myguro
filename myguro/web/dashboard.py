@@ -14,8 +14,10 @@ def page():
         return redirect(url_for("log.page"))
     user = current_user()
     backup = BackupService(get_db(), user).status() if user["role"] == "admin" else None
+    without_gender = DashboardService(get_db(), user).without_gender() if user["role"] == "admin" else []
     no_recovery_code = not RecoveryService(get_db(), user).status()["has_code"]
-    return render_template("dashboard.html", user=user, backup=backup, no_recovery_code=no_recovery_code)
+    return render_template("dashboard.html", user=user, backup=backup, no_recovery_code=no_recovery_code,
+                           without_gender=without_gender)
 
 
 @bp.get("/api/dashboard")

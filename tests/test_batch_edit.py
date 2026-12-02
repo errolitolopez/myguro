@@ -46,7 +46,7 @@ def test_all_matching_a_search(admin):
 
 def test_rules(admin, teacher):
     ids = [s["id"] for s in students(admin)][:2]
-    assert error(batch(admin, user_ids=ids)) == "Choose a grade or section to change."
+    assert error(batch(admin, user_ids=ids)) == "Choose a grade, section or gender to change."
     assert error(batch(admin, user_ids=[], grade="Grade 7")) == "Choose at least one student."
     assert error(batch(admin, user_ids=ids, grade="Grade 13")) == "Choose a grade from the list."
     assert error(batch(admin, user_ids=ids, section="x" * 51)) == "Section can be at most 50 characters."

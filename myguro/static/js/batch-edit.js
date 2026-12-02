@@ -1,9 +1,9 @@
 // Students page (admin): select students (on any page, or every student matching the search)
-// and change their grade and/or section at once. Works with users.js: it calls selectionBox()
+// and change their grade, section and/or gender at once. Works with users.js: it calls selectionBox()
 // for each row and selectionShown() after each page loads.
 
 const selected = new Set(); // ids picked one by one (kept when changing page or search)
-let allMatching = null; // {q, grade, section, status, recovery, total}: every student matching that search, on all pages
+let allMatching = null; // {q, grade, section, status, recovery, gender, total}: every student matching that search, on all pages
 let shownData = null; // the page on screen (from users.js)
 
 const selectionBar = document.getElementById("selection-bar");
@@ -11,13 +11,14 @@ const selectPage = document.getElementById("select-page");
 const selectMatching = document.getElementById("select-matching");
 const batchModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("batch-modal"));
 
-// The search and filters on screen: {q, grade, section, status, recovery} (each only when used)
+// The search and filters on screen: {q, grade, section, status, recovery, gender} (each only when used)
 function currentSearch() {
   const search = { q: searchInput.value.trim() };
   if (gradeFilter.value !== "*") search.grade = gradeFilter.value;
   if (sectionFilter.value.trim()) search.section = sectionFilter.value.trim();
   if (statusFilter.value) search.status = statusFilter.value;
   if (recoveryFilter.value) search.recovery = recoveryFilter.value;
+  if (genderFilter.value) search.gender = genderFilter.value;
   return search;
 }
 
@@ -101,7 +102,7 @@ for (const box of [searchInput, sectionFilter]) {
     if (allMatching) clearSelection();
   });
 }
-for (const select of [gradeFilter, statusFilter, recoveryFilter]) {
+for (const select of [gradeFilter, statusFilter, recoveryFilter, genderFilter]) {
   select.addEventListener("change", () => {
     if (allMatching) clearSelection();
   });
@@ -132,9 +133,12 @@ batchForm.addEventListener("submit", async (event) => {
     q: allMatching.q, grade: allMatching.grade, section: allMatching.section,
     status: allMatching.status,
     recovery: allMatching.recovery,
+    gender: allMatching.gender,
   } } : { user_ids: [...selected] };
   const grade = document.getElementById("batch-grade").value;
   if (grade !== "*") body.grade = grade;
+  const gender = document.getElementById("batch-gender").value;
+  if (gender !== "*") body.gender = gender;
   const mode = batchForm.querySelector('input[name="batch-section-mode"]:checked').value;
   if (mode === "set") {
     if (!sectionInput.value.trim()) {
@@ -146,8 +150,8 @@ batchForm.addEventListener("submit", async (event) => {
   } else if (mode === "clear") {
     body.section = "";
   }
-  if (!("grade" in body) && !("section" in body)) {
-    showError("batch-error", t("Choose a grade or section to change."));
+  if (!("grade" in body) && !("section" in body) && !("gender" in body)) {
+    showError("batch-error", t("Choose a grade, section or gender to change."));
     return;
   }
 
@@ -196,6 +200,7 @@ document.getElementById("delete-confirm").addEventListener("click", async (event
     q: allMatching.q, grade: allMatching.grade, section: allMatching.section,
     status: allMatching.status,
     recovery: allMatching.recovery,
+    gender: allMatching.gender,
   } } : { user_ids: [...selected] };
   const button = event.target;
   const stopLoading = startLoading(button);
@@ -233,6 +238,7 @@ document.getElementById("batch-activate").addEventListener("click", async (event
     q: allMatching.q, grade: allMatching.grade, section: allMatching.section,
     status: allMatching.status,
     recovery: allMatching.recovery,
+    gender: allMatching.gender,
   } } : { user_ids: [...selected] };
   const button = event.target;
   const notice = document.getElementById("users-notice");
@@ -287,6 +293,7 @@ passwordConfirmButton.addEventListener("click", async () => {
     q: allMatching.q, grade: allMatching.grade, section: allMatching.section,
     status: allMatching.status,
     recovery: allMatching.recovery,
+    gender: allMatching.gender,
   } } : { user_ids: [...selected] };
   const stopLoading = startLoading(passwordConfirmButton);
   if (!stopLoading) return;

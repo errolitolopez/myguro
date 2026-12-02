@@ -1,0 +1,15 @@
+<!-- Gender of a person, required (Male / Female, as on DepEd's forms).
+     Set "prefix" before including: the radios are named <prefix>-gender, ids <prefix>-gender-male / -female. -->
+<fieldset class="mb-3">
+  <legend class="form-label fs-6 mb-1">{{ _("Gender") }}</legend>
+  <div class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="{{ prefix }}-gender" id="{{ prefix }}-gender-male" value="male" required>
+    <label class="form-check-label" for="{{ prefix }}-gender-male">{{ _("Male") }}</label>
+  </div>
+  <div class="form-check form-check-inline">
+    <input class="form-check-input" type="radio" name="{{ prefix }}-gender" id="{{ prefix }}-gender-female" value="female" required>
+    <label class="form-check-label" for="{{ prefix }}-gender-female">{{ _("Female") }}</label>
+  </div>
+  <!-- Edit only: shown for an account made before gender was asked for -->
+  <div id="{{ prefix }}-gender-missing" class="form-text text-warning-emphasis d-none">{{ _("Not set yet. Choose one to save the changes.") }}</div>
+</fieldset>

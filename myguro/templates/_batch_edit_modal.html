@@ -1,9 +1,9 @@
-<!-- Change grade and/or section of the selected students -->
+<!-- Change grade, section and/or gender of the selected students -->
 <div class="modal fade" id="batch-modal" tabindex="-1" aria-labelledby="batch-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <form id="batch-form" class="modal-content" novalidate>
       <div class="modal-header">
-        <h2 class="modal-title fs-5" id="batch-title">{{ _("Edit grade & section") }}</h2>
+        <h2 class="modal-title fs-5" id="batch-title">{{ _("Edit details") }}</h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _("Close") }}"></button>
       </div>
       <div class="modal-body">
@@ -14,6 +14,15 @@
             <option value="*">{{ _("Keep as is") }}</option>
             {% for grade in GRADES %}<option>{{ grade }}</option>{% endfor %}
             <option value="">{{ _("No grade") }}</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="batch-gender" class="form-label">{{ _("Gender") }}</label>
+          <!-- No "none": gender can be set but not taken away -->
+          <select id="batch-gender" class="form-select">
+            <option value="*">{{ _("Keep as is") }}</option>
+            <option value="male">{{ _("Male") }}</option>
+            <option value="female">{{ _("Female") }}</option>
           </select>
         </div>
         <fieldset>

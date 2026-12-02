@@ -15,6 +15,7 @@ def user_json(row):
         "created_at": row["created_at"],
         "grade": row["grade"],
         "section": row["section"],
+        "gender": row["gender"],  # "male", "female", or "" = not set yet
     }
 
 

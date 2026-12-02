@@ -80,8 +80,8 @@ checkButton.addEventListener("click", async () => {
       ? t("{students} will be added. Check the usernames, then press Import.", { students: plural(data.students.length, "student") })
       : t("Nobody new to add. Every student in this file already exists.");
     document.getElementById("import-preview-rows").replaceChildren(...data.students.map((student) =>
-      tableRow([student.row, student.name, student.username, student.grade, student.section,
-        student.password_given ? "from the file" : "will be made"])));
+      tableRow([student.row, student.name, student.gender === "male" ? t("Male") : t("Female"), student.username,
+        student.grade, student.section, student.password_given ? "from the file" : "will be made"])));
     importPart("import-preview", true);
     if (hasNew) {
       confirmButton.textContent = t("Import {students}", { students: plural(data.students.length, "student") });

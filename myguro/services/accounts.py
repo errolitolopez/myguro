@@ -1,9 +1,9 @@
 from werkzeug.security import generate_password_hash
 
 from myguro.domain.accounts import (
-    ACCOUNT_ROLES, MAX_SECTION_LENGTH, check_new_account_password, clean_grade_section, clean_middle_initial,
-    clean_person_name, clean_username, display_name, grade_from_text, make_temp_password, name_from_request,
-    split_full_name, suggest_username,
+    ACCOUNT_ROLES, MAX_SECTION_LENGTH, check_new_account_password, clean_gender, clean_grade_section,
+    clean_middle_initial, clean_person_name, clean_username, display_name, gender_from_text, grade_from_text,
+    make_temp_password, name_from_request, split_full_name, suggest_username,
 )
 from myguro.domain.text import clean_name, like_pattern, plural
 from myguro.errors import NotFoundError, ValidationError
@@ -17,7 +17,11 @@ MAX_BATCH = 1000
 MAX_PER_PAGE = 100
 
 # What the import sends back for each student
-IMPORT_FIELDS = ("row", "name", "last_name", "first_name", "middle_initial", "username", "grade", "section")
+IMPORT_FIELDS = ("row", "name", "last_name", "first_name", "middle_initial", "gender", "username", "grade", "section")
+# Fields of an account edit (the Save changes form). Gender is required when any of them is sent, so an account
+# from before gender was asked for gets one the next time the admin edits it.
+DETAIL_FIELDS = ("last_name", "first_name", "middle_initial", "name", "grade", "section", "gender")
+GENDER_LABELS = {"male": "Male", "female": "Female"}
 
 
 class AccountService(Service):
@@ -30,25 +34,25 @@ class AccountService(Service):
                 "has_recovery_code": self.users.has_recovery_code(row["id"])}
 
     @staticmethod
-    def filters(query="", grade=None, section="", status=None, recovery=None):
-        """The search and the advanced filters (grade, section, status) as the
+    def filters(query="", grade=None, section="", status=None, recovery=None, gender=None):
+        """The search and the advanced filters (grade, section, status, recovery, gender) as the
         arguments the repository takes after the role: (pattern, grade, section_pattern,
-        status, recovery)."""
+        status, recovery, gender)."""
         pattern = like_pattern(clean_name(query))
         section = clean_name(section)
-        return pattern, grade, like_pattern(section) if section else None, status, recovery
+        return pattern, grade, like_pattern(section) if section else None, status, recovery, gender
 
     def list(self, role, query="", grade=None, page=1, per_page=DEFAULT_PER_PAGE, section="",
-             status=None, recovery=None, sort="name"):
+             status=None, recovery=None, sort="name", gender=None):
         """One page of teachers or students, searched (name, username, section) and filtered by
-        grade (None = all, "" = no grade), section and status (active, pending, deactivated). A page past the end shows the
-        last page."""
+        grade (None = all, "" = no grade), section, status (active, pending, deactivated) and gender (male, female,
+        none = not set). A page past the end shows the last page."""
         if role not in ACCOUNT_ROLES:
             raise ValidationError("Unknown role.")
         if sort not in self.users.SORT_ORDER:
             raise ValidationError("Unknown sort.")
         per_page = max(1, min(per_page, MAX_PER_PAGE))
-        search = self.filters(query, grade, section, status, recovery)
+        search = self.filters(query, grade, section, status, recovery, gender)
         total = self.users.count_matching(role, *search)
         pages = max(1, -(-total // per_page))  # rounded up
         page = max(1, min(page, pages))
@@ -70,6 +74,7 @@ class AccountService(Service):
         if role not in ACCOUNT_ROLES:
             raise ValidationError("Unknown role.")
         names = name_from_request(data)
+        gender = clean_gender(data.get("gender"))
         grade, section = "", ""
         if role == "student":
             grade, section = self.grade_section(data)
@@ -79,7 +84,7 @@ class AccountService(Service):
             raise ValidationError(f"The username \"{username}\" is already taken.")
         # A new student starts disabled: the admin enables the account first.
         user_id = self.users.create(names, username, generate_password_hash(password), role, grade, section,
-                                    active=role != "student")
+                                    active=role != "student", gender=gender)
         created = self.users.get(user_id)
         self.log("account.created", "accounts", f"Created {role} account {created['name']}.",
                  ("user", user_id, created["name"]))
@@ -87,9 +92,11 @@ class AccountService(Service):
         return self.account_json(created), password
 
     def update(self, user_id, data):
-        """Edit a teacher or student: last_name / first_name / middle_initial (or name), grade +
+        """Edit a teacher or student: last_name / first_name / middle_initial (or name), gender, grade +
         section (students), active, reset_password (with an optional password; empty = make one).
-        Returns (account, new temporary password or None)."""
+        An edit of the details (any of DETAIL_FIELDS) must leave the account with a gender: refused with
+        "Choose a gender." for an older account that has none and none sent. Resetting the password or
+        deactivating does not ask for it. Returns (account, new temporary password or None)."""
         account = self.users.get_account(user_id)
         if account is None:
             raise NotFoundError("Account not found.")
@@ -97,6 +104,8 @@ class AccountService(Service):
         if data.get("reset_password"):
             new_password = check_new_account_password(str(data.get("password") or "")) \
                 if data.get("password") else make_temp_password()
+        if any(key in data for key in DETAIL_FIELDS):
+            self.users.set_gender(user_id, clean_gender(data.get("gender", account["gender"])))
         if any(key in data for key in ("last_name", "first_name", "middle_initial", "name")):
             current = (account["last_name"], account["first_name"], account["middle_initial"])
             self.users.set_names(user_id, name_from_request(data, current))
@@ -117,6 +126,9 @@ class AccountService(Service):
         target = ("user", after["id"], after["name"])
         if before["name"] != after["name"]:
             self.log("account.renamed", "accounts", f"Renamed {before['name']} to {after['name']}.", target)
+        if before["gender"] != after["gender"]:
+            self.log("account.edited", "accounts",
+                     f"Changed the gender of {after['name']} to {GENDER_LABELS[after['gender']]}.", target)
         if (before["grade"], before["section"]) != (after["grade"], after["section"]):
             self.log("account.edited", "accounts", f"Changed the grade and section of {after['name']} to "
                      f"{' - '.join(filter(None, [after['grade'], after['section']])) or 'none'}.", target)
@@ -128,13 +140,14 @@ class AccountService(Service):
             self.log("account.password_reset", "accounts", f"Reset the password of {after['name']}.", target)
 
     def batch_update(self, data):
-        """Change grade and/or section of many students at once. Students are user_ids, or
-        match = {q, grade, section, status} for every student matching that search (all pages). A field not
-        sent is kept; grade "" = no grade, section "" = no section (irregular).
-        Returns how many students were changed."""
+        """Change grade, section and/or gender of many students at once. Students are user_ids, or
+        match = {q, grade, section, status, recovery, gender} for every student matching that search (all pages).
+        A field not sent is kept; grade "" = no grade, section "" = no section (irregular); gender must be male or
+        female (it can't be taken away). Returns how many students were changed."""
         ids = self.batch_ids(data, "change")
-        if "grade" not in data and "section" not in data:
-            raise ValidationError("Choose a grade or section to change.")
+        if "grade" not in data and "section" not in data and "gender" not in data:
+            raise ValidationError("Choose a grade, section or gender to change.")
+        gender = clean_gender(data["gender"]) if "gender" in data else None
 
         grade = section = None
         if "grade" in data:
@@ -148,8 +161,12 @@ class AccountService(Service):
             self.users.set_grade_many(ids, grade)
         if section is not None:
             self.users.set_section_many(ids, section)
-        self.log("account.batch_edited", "accounts", f"Changed the grade or section of {plural(len(ids), 'student')}.",
-                 ("user", None, ""))
+        if gender is not None:
+            self.users.set_gender_many(ids, gender)
+        changed = [label for label, value in (("grade", grade), ("section", section), ("gender", gender))
+                   if value is not None]
+        self.log("account.batch_edited", "accounts",
+                 f"Changed the {' and '.join(changed)} of {plural(len(ids), 'student')}.", ("user", None, ""))
         self.commit()
         return len(ids)
 
@@ -218,7 +235,7 @@ class AccountService(Service):
         if "match" in data and isinstance(data["match"], dict):
             match = data["match"]
             search = self.filters(match.get("q"), match.get("grade"), match.get("section"),
-                                  match.get("status"), match.get("recovery"))
+                                  match.get("status"), match.get("recovery"), match.get("gender"))
             ids = self.users.matching_ids("student", *search)
         else:
             ids = data.get("user_ids")
@@ -295,7 +312,8 @@ class AccountService(Service):
             password = student["password"] or make_temp_password()
             names = (student["last_name"], student["first_name"], student["middle_initial"])
             user_id = self.users.create(names, student["username"], generate_password_hash(password),
-                                        "student", student["grade"], student["section"], active=False)
+                                        "student", student["grade"], student["section"], active=False,
+                                        gender=student["gender"])
             created.append({key: student[key] for key in IMPORT_FIELDS}
                            | {"id": user_id, "password": password, "password_given": bool(student["password"])})
         self.log("account.imported", "accounts", f"Imported {plural(len(created), 'student')} from a file.",
@@ -330,8 +348,9 @@ class AccountService(Service):
         if known and identity in known:
             return {"row": number, "name": display_name(last, first, middle), "last_name": last,
                     "first_name": first, "middle_initial": middle, "username": known[identity],
-                    "grade": grade, "section": section, "exists": True}
+                    "grade": grade, "section": section, "gender": "", "exists": True}
 
+        gender = gender_from_text(record.get("gender"))
         username = ""
         if record["username"]:
             username = clean_username(record["username"])
@@ -345,8 +364,8 @@ class AccountService(Service):
         if password:
             check_new_account_password(password)
         return {"row": number, "name": display_name(last, first, middle), "last_name": last, "first_name": first,
-                "middle_initial": middle, "username": username, "grade": grade, "section": section,
-                "password": password}
+                "middle_initial": middle, "gender": gender, "username": username, "grade": grade,
+                "section": section, "password": password}
 
     def free_username(self, first_name, last_name, used):
         """A username made from the name that nobody has: jdelacruz, jdelacruz2, jdelacruz3..."""

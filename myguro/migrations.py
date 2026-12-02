@@ -139,6 +139,9 @@ def add_missing_columns(db):
         db.execute("ALTER TABLE users ADD COLUMN grade TEXT NOT NULL DEFAULT ''")
     if "section" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN section TEXT NOT NULL DEFAULT ''")
+    if "gender" not in user_columns:
+        # Empty for everyone: the admin sets it (batch edit, or when editing an account).
+        db.execute("ALTER TABLE users ADD COLUMN gender TEXT NOT NULL DEFAULT ''")
     if "activated" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN activated INTEGER NOT NULL DEFAULT 1")
         # Disabled students with no class and no work were never used: still fresh.

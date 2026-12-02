@@ -14,6 +14,13 @@ RECOVERY_WHERE = {
     "no": "id NOT IN (SELECT user_id FROM recovery_codes WHERE uses_left > 0)",
 }
 
+# The gender filter: "none" finds the accounts made before gender was asked for
+GENDER_WHERE = {
+    "male": "gender = 'male'",
+    "female": "gender = 'female'",
+    "none": "gender = ''",
+}
+
 
 class UserRepository(Repository):
     def get(self, user_id):
@@ -51,11 +58,11 @@ class UserRepository(Repository):
     }
 
     @staticmethod
-    def _matching(role, pattern, grade, section_pattern=None, status=None, recovery=None):
+    def _matching(role, pattern, grade, section_pattern=None, status=None, recovery=None, gender=None):
         """WHERE for accounts of this role whose name, username or section matches the LIKE
         pattern; grade filters exactly ("" = no grade, None = any). Advanced filters: the
-        section contains section_pattern, status is one of STATUS_WHERE (active, pending = not logged in yet, deactivated), and recovery is
-        yes / no (has a recovery code with uses left)."""
+        section contains section_pattern, status is one of STATUS_WHERE (active, pending = not logged in yet, deactivated), recovery is
+        yes / no (has a recovery code with uses left), and gender is one of GENDER_WHERE (none = not set)."""
         where = ("role = ? AND (name LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\' "
                  "OR section LIKE ? ESCAPE '\\')")
         params = [role, pattern, pattern, pattern]
@@ -69,23 +76,27 @@ class UserRepository(Repository):
             where += f" AND {STATUS_WHERE[status]}"
         if recovery in RECOVERY_WHERE:
             where += f" AND {RECOVERY_WHERE[recovery]}"
+        if gender in GENDER_WHERE:
+            where += f" AND {GENDER_WHERE[gender]}"
         return where, params
 
-    def count_matching(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None):
-        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery)
+    def count_matching(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None,
+                       gender=None):
+        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery, gender)
         return self.value(f"SELECT COUNT(*) FROM users WHERE {where}", params)
 
-    def search(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None,
+    def search(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None, gender=None,
                limit=20, offset=0, sort="name"):
         """One page of the matching accounts. sort "name" (default): active ones first, then by name
         (Last, First = by last name); "name_desc": by name from Z to A; "login_new" / "login_old": by last login."""
-        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery)
+        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery, gender)
         return self.all(f"SELECT * FROM users WHERE {where} ORDER BY {self.SORT_ORDER[sort]} "
                         "LIMIT ? OFFSET ?", [*params, limit, offset])
 
-    def matching_ids(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None):
+    def matching_ids(self, role, pattern, grade=None, section_pattern=None, status=None, recovery=None,
+                     gender=None):
         """Ids of every account matching a search (all pages)."""
-        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery)
+        where, params = self._matching(role, pattern, grade, section_pattern, status, recovery, gender)
         return [row["id"] for row in self.all(f"SELECT id FROM users WHERE {where}", params)]
 
     def count_students(self, user_ids):
@@ -98,6 +109,16 @@ class UserRepository(Repository):
 
     def set_section_many(self, user_ids, section):
         self.db.executemany("UPDATE users SET section = ? WHERE id = ?", [(section, user_id) for user_id in user_ids])
+
+    def set_gender_many(self, user_ids, gender):
+        self.db.executemany("UPDATE users SET gender = ? WHERE id = ?", [(gender, user_id) for user_id in user_ids])
+
+    def count_without_gender(self):
+        """{role: how many accounts have no gender yet} for teachers, students and supervisors (only roles
+        that have some). The admin account is left out: it is made by the app and has none."""
+        return {row["role"]: row["count"] for row in self.all(
+            "SELECT role, COUNT(*) AS count FROM users WHERE gender = '' "
+            "AND role IN ('teacher', 'student', 'supervisor') GROUP BY role")}
 
     def count_classes(self, user):
         """How many classes the teacher teaches or the student is in (a supervisor has none)."""
@@ -117,19 +138,23 @@ class UserRepository(Repository):
                                (user_id,)))
 
     def create(self, names, username, password_hash, role, grade="", section="", must_change_password=True,
-               active=True):
+               active=True, gender=""):
         """names = (last name, first name, middle initial)."""
         return self.execute(
             "INSERT INTO users (name, last_name, first_name, middle_initial, username, password_hash, role, "
-            "must_change_password, grade, section, active, activated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "must_change_password, grade, section, gender, active, activated) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (display_name(*names), *names, username, password_hash, role, int(must_change_password), grade, section,
-             int(active), int(active)),
+             gender, int(active), int(active)),
         ).lastrowid
 
     def set_names(self, user_id, names):
         """names = (last name, first name, middle initial); the shown name follows."""
         self.execute("UPDATE users SET name = ?, last_name = ?, first_name = ?, middle_initial = ? WHERE id = ?",
                      (display_name(*names), *names, user_id))
+
+    def set_gender(self, user_id, gender):
+        self.execute("UPDATE users SET gender = ? WHERE id = ?", (gender, user_id))
 
     def set_grade_section(self, user_id, grade, section):
         self.execute("UPDATE users SET grade = ?, section = ? WHERE id = ?", (grade, section, user_id))

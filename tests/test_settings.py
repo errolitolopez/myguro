@@ -54,7 +54,7 @@ def test_value_must_be_on_or_off(admin):
 
 
 def new_student(admin, grade, username="jtest"):
-    return admin.post("/api/users", json={"role": "student", "last_name": "Test", "first_name": "Juan",
+    return admin.post("/api/users", json={"role": "student", "gender": "female", "last_name": "Test", "first_name": "Juan",
                                           "username": username, "grade": grade, "section": "Rizal"})
 
 

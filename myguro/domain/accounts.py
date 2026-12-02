@@ -1,4 +1,4 @@
-"""Rules for accounts: names, usernames, passwords, grades and sections."""
+"""Rules for accounts: names, usernames, passwords, gender, grades and sections."""
 
 import re
 import secrets
@@ -16,6 +16,11 @@ MAX_NAME_LENGTH = 100
 MAX_SECTION_LENGTH = 50
 # Grade levels a student can have (or none). Shown as a dropdown so the values stay the same.
 GRADES = ["Kinder"] + [f"Grade {number}" for number in range(1, 13)]
+# Gender of a teacher, student or supervisor, as stored. Male / Female, the same as DepEd's forms (SF1).
+# "" = not set yet: only accounts made before gender was asked for (the admin fills those in).
+GENDERS = ("male", "female")
+# How people write it in a spreadsheet, lowercased -> the stored value (English and Tagalog).
+GENDER_WORDS = {"male": "male", "m": "male", "lalaki": "male", "female": "female", "f": "female", "babae": "female"}
 # Temporary passwords leave out letters and digits that look alike (l, 1, o, 0).
 TEMP_PASSWORD_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"
 
@@ -140,6 +145,23 @@ def clean_grade_section(data):
     if len(section) > MAX_SECTION_LENGTH:
         raise ValidationError(f"Section can be at most {MAX_SECTION_LENGTH} characters.")
     return grade, section
+
+
+def clean_gender(value):
+    """"male" or "female" from posted data. Required: every new or edited account has one."""
+    gender = str(value or "").strip().lower()
+    if gender not in GENDERS:
+        raise ValidationError("Choose a gender.")
+    return gender
+
+
+def gender_from_text(value):
+    """A gender as people type it in a spreadsheet: "Male", "MALE", "M", "Lalaki", "F", "Babae"...
+    Returns "male" or "female", or ValidationError (it is required)."""
+    gender = GENDER_WORDS.get(clean_name(value).lower().rstrip("."))
+    if gender is None:
+        raise ValidationError("Gender must be Male or Female.")
+    return gender
 
 
 def class_grade(name):

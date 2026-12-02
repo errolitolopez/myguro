@@ -48,6 +48,7 @@ TRANSLATED_FILES = [
     # Admin: users, batch windows, student import
     "myguro/templates/users.html", "myguro/templates/_batch_delete_modal.html", "myguro/templates/_batch_edit_modal.html",
     "myguro/templates/_batch_password_modal.html", "myguro/templates/_import_students_modal.html",
+    "myguro/templates/_gender_field.html",
     "myguro/templates/_login_details_modal.html", "myguro/templates/_person_name_fields.html",
     "myguro/templates/_grade_section_fields.html", "myguro/static/js/users.js", "myguro/static/js/batch-edit.js",
     "myguro/static/js/student-import.js",

@@ -15,7 +15,7 @@ def log_of(admin, **filters):
 
 
 def new_student(admin, last="Lopez", first="Ana", username="alopez"):
-    response = admin.post("/api/users", json={"role": "student", "last_name": last, "first_name": first,
+    response = admin.post("/api/users", json={"role": "student", "gender": "female", "last_name": last, "first_name": first,
                                               "username": username, "password": "123qwe", "grade": "Grade 9",
                                               "section": "Rizal"})
     assert response.status_code == 201, response.get_json()
@@ -91,7 +91,7 @@ def test_student_import_writes_one_entry_and_a_check_none(admin):
 def test_failed_account_actions_write_nothing(admin):
     new_student(admin)
     before = len(log_of(admin))
-    assert admin.post("/api/users", json={"role": "student", "last_name": "X", "first_name": "Y",
+    assert admin.post("/api/users", json={"role": "student", "gender": "female", "last_name": "X", "first_name": "Y",
                                           "username": "alopez", "password": "123qwe"}).status_code == 400
     assert admin.put("/api/users/99999", json={"first_name": "Nope"}).status_code == 404
     assert len(log_of(admin)) == before

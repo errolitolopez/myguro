@@ -6,6 +6,12 @@ from myguro.services.student_work import StudentWorkService
 class DashboardService(Service):
     """The numbers on each role's dashboard."""
 
+    def without_gender(self):
+        """Admin: [(role, count)] of the accounts that have no gender yet (made before it was asked for), students
+        first; empty when every account has one."""
+        counts = self.users.count_without_gender()
+        return [(role, counts[role]) for role in ("student", "teacher", "supervisor") if counts.get(role)]
+
     def data(self):
         role = self.user["role"]
         year_id = self.year_id()

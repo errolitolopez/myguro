@@ -179,7 +179,7 @@ def test_the_dashboard_nudges_until_a_code_is_made(admin):
 
 def test_the_first_password_change_leads_to_the_recovery_page(admin):
     # (a new student starts disabled until the admin enables the account, so a teacher is used here)
-    admin.post("/api/users", json={"role": "teacher", "last_name": "Bautista", "first_name": "Ana Marie",
+    admin.post("/api/users", json={"role": "teacher", "gender": "female", "last_name": "Bautista", "first_name": "Ana Marie",
                                    "username": "abautista", "password": "temp1234"})
     newcomer = login("abautista", "temp1234")
     page = newcomer.get("/change-password").get_data(as_text=True)

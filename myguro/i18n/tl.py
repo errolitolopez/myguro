@@ -371,7 +371,7 @@ TAGLISH.update(ADMIN)
 # Sentences from tl_messages.py that a page's JavaScript says as well (tests/test_i18n_coverage.py fails when a
 # script uses a server-only sentence that is not listed here).
 ALSO_IN_BROWSER = {
-    "Choose a grade or section to change.", "Individual students", "Last name is required.", "Periods a week",
+    "Choose a grade, section or gender to change.", "Choose a gender.", "Individual students", "Last name is required.", "Periods a week",
     "Subject", "Teacher", "Subject is required.", "Title is required.", "The chatbot is not available right now.", "The AI check is not available right now.",
     "Username must be 3 to 30 letters, numbers, dots, dashes or underscores, with no spaces.",
 }

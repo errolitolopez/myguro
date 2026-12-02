@@ -4,7 +4,7 @@ from conftest import error, login
 
 
 def person(last="Santos", first="Maria", middle="", **extra):
-    return {"last_name": last, "first_name": first, "middle_initial": middle, **extra}
+    return {"last_name": last, "first_name": first, "middle_initial": middle, "gender": "female", **extra}
 
 
 def test_create_teacher_with_generated_password(admin, app):
@@ -21,17 +21,17 @@ def test_create_teacher_with_generated_password(admin, app):
 
 
 def test_name_can_be_sent_as_one_text_with_commas(admin):
-    user = admin.post("/api/users", json={"role": "student", "name": "Bautista, Ana Marie, J",
+    user = admin.post("/api/users", json={"role": "student", "gender": "female", "name": "Bautista, Ana Marie, J",
                                           "username": "abautista"}).get_json()["user"]
     assert (user["last_name"], user["first_name"], user["middle_initial"]) == ("Bautista", "Ana Marie", "J")
     assert user["name"] == "Bautista, Ana Marie J."
-    assert error(admin.post("/api/users", json={"role": "student", "name": "Ana Marie Bautista",
+    assert error(admin.post("/api/users", json={"role": "student", "gender": "female", "name": "Ana Marie Bautista",
                                                 "username": "rja"})) == \
         "Write the name as Last name, First name (e.g. Bautista, Ana Marie)."
 
 
 def test_name_rules(admin):
-    post = lambda **data: error(admin.post("/api/users", json={"role": "teacher", "username": "xyz", **data}))
+    post = lambda **data: error(admin.post("/api/users", json={"role": "teacher", "gender": "female", "username": "xyz", **data}))
     assert post(**person(last="")) == "Last name is required."
     assert post(**person(first=" ")) == "First name is required."
     assert post(**person(last="x" * 51)) == "Last name can be at most 50 characters."
@@ -45,7 +45,7 @@ def test_middle_name_becomes_initial(admin):
 
 
 def test_account_rules(admin):
-    post = lambda **data: error(admin.post("/api/users", json={"role": "teacher", **person(), **data}))
+    post = lambda **data: error(admin.post("/api/users", json={"role": "teacher", "gender": "female", **person(), **data}))
     assert post(username="a b").startswith("Username must be")
     assert post(username="ecruz") == 'The username "ecruz" is already taken.'
     assert post(username="xyz", password="short").startswith("Password must be")
@@ -148,7 +148,7 @@ def test_reset_password_with_typed_password(admin, app):
 
 
 def test_new_student_starts_disabled_until_enabled(admin, app):
-    made = admin.post("/api/users", json={"role": "student", "last_name": "Dela Cruz", "first_name": "Juan",
+    made = admin.post("/api/users", json={"role": "student", "gender": "female", "last_name": "Dela Cruz", "first_name": "Juan",
                                           "username": "juandc", "password": "password1"}).get_json()
     assert made["user"]["active"] is False
     login = {"username": "juandc", "password": "password1"}
@@ -163,7 +163,7 @@ def test_admin_account_cannot_be_edited(admin):
 
 def test_only_admin_manages_accounts(teacher):
     assert teacher.get("/api/users").status_code == 403
-    assert teacher.post("/api/users", json={"role": "student", **person(), "username": "xyz"}).status_code == 403
+    assert teacher.post("/api/users", json={"role": "student", "gender": "female", **person(), "username": "xyz"}).status_code == 403
     assert login("jdelacruz01").get("/api/users").status_code == 403
 
 

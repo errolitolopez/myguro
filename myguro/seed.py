@@ -19,14 +19,14 @@ TEACHER_PASSWORD = "1234"
 STUDENT_PASSWORD = "1234"
 STUDENTS_PER_SECTION = 6
 
-# (last name, first name, middle initial, username)
+# (last name, first name, middle initial, username, gender)
 TEACHERS = [
-    ("Cruz", "Elena", "M", "ecruz"),
-    ("Diaz", "Roberto", "S", "rdiaz"),
-    ("Manalo", "Liza", "", "lmanalo"),
-    ("Aguilar", "Ramon", "T", "raguilar"),
-    ("Pascual", "Grace", "A", "gpascual"),
-    ("Valdez", "Arnel", "", "avaldez"),
+    ("Cruz", "Elena", "M", "ecruz", "female"),
+    ("Diaz", "Roberto", "S", "rdiaz", "male"),
+    ("Manalo", "Liza", "", "lmanalo", "female"),
+    ("Aguilar", "Ramon", "T", "raguilar", "male"),
+    ("Pascual", "Grace", "A", "gpascual", "female"),
+    ("Valdez", "Arnel", "", "avaldez", "male"),
 ]
 MIDDLE_INITIALS = "ABCDEGLMPRST"
 
@@ -37,6 +37,7 @@ SECTIONS = {
     "Grade 12": ["STEM", "ABM"],
 }
 
+# Boys' and girls' names take turns, so a name's place in the list gives the gender (even = male).
 FIRST_NAMES = [
     "Juan", "Maria", "Jose", "Ana", "Mark", "Angel", "John Paul", "Kristine", "Carlo", "Princess",
     "Miguel", "Andrea", "Paolo", "Bea", "Rafael", "Nicole", "Gabriel", "Camille", "Joshua", "Patricia",
@@ -49,7 +50,7 @@ LAST_NAMES = [
 
 
 def sample_students():
-    """(first name, last name, middle initial, grade, section) for every sample student.
+    """(first name, last name, middle initial, grade, section, gender) for every sample student.
     The same list every run."""
     students = []
     number = 0
@@ -57,9 +58,10 @@ def sample_students():
         for section in sections:
             for _ in range(STUDENTS_PER_SECTION):
                 first = FIRST_NAMES[number % len(FIRST_NAMES)]
+                gender = "male" if number % len(FIRST_NAMES) % 2 == 0 else "female"
                 last = LAST_NAMES[(number * 7) % len(LAST_NAMES)]
                 middle = "" if number % 5 == 4 else MIDDLE_INITIALS[number % len(MIDDLE_INITIALS)]
-                students.append((first, last, middle, grade, section))
+                students.append((first, last, middle, grade, section, gender))
                 number += 1
     return students
 
@@ -69,13 +71,13 @@ def username_for(first, last, number):
     return f"{first[0]}{last.replace(' ', '')}{number + 1:02d}".lower()
 
 
-def add_account(db, names, username, password_hash, role, grade="", section=""):
+def add_account(db, names, username, password_hash, role, grade="", section="", gender=""):
     """Add one account unless the username is taken. names = (last, first, middle initial).
     Returns True when it was added."""
     users = UserRepository(db)
     if users.username_taken(username):
         return False
-    users.create(names, username, password_hash, role, grade, section, must_change_password=False)
+    users.create(names, username, password_hash, role, grade, section, must_change_password=False, gender=gender)
     return True
 
 
@@ -86,14 +88,14 @@ def seed_command():
     db = get_db()
 
     teacher_hash = generate_password_hash(TEACHER_PASSWORD)
-    teachers = sum(add_account(db, (last, first, middle), username, teacher_hash, "teacher")
-                   for last, first, middle, username in TEACHERS)
+    teachers = sum(add_account(db, (last, first, middle), username, teacher_hash, "teacher", gender=gender)
+                   for last, first, middle, username, gender in TEACHERS)
 
     student_hash = generate_password_hash(STUDENT_PASSWORD)
     students = sum(
         add_account(db, (last, first, middle), username_for(first, last, number), student_hash, "student",
-                    grade, section)
-        for number, (first, last, middle, grade, section) in enumerate(sample_students())
+                    grade, section, gender)
+        for number, (first, last, middle, grade, section, gender) in enumerate(sample_students())
     )
 
     db.commit()

@@ -6,7 +6,7 @@ PASSWORD = "123qwe"  # long enough for a new account (the sample accounts use a 
 
 
 def make_supervisor(admin, username="gsupervisor"):
-    response = admin.post("/api/users", json={"role": "supervisor", "last_name": "Garcia", "first_name": "Sam",
+    response = admin.post("/api/users", json={"role": "supervisor", "gender": "female", "last_name": "Garcia", "first_name": "Sam",
                                               "username": username, "password": PASSWORD})
     assert response.status_code == 201, response.get_json()
     return response.get_json()["user"]
@@ -19,7 +19,7 @@ def test_admin_creates_and_lists_supervisor(admin, teacher):
     listed = admin.get("/api/users?role=supervisor").get_json()
     assert [account["username"] for account in listed["users"]] == ["gsupervisor"]
     assert admin.get("/api/users?role=teacher").get_json()["total"] == teachers_before  # supervisors are not in the other lists
-    assert teacher.post("/api/users", json={"role": "supervisor", "last_name": "X", "first_name": "Y",
+    assert teacher.post("/api/users", json={"role": "supervisor", "gender": "female", "last_name": "X", "first_name": "Y",
                                             "username": "xy"}).status_code == 403
 
 

@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS users (
     -- Students only, both optional (an irregular student may have no section): "Grade 6", "Rizal"
     grade TEXT NOT NULL DEFAULT '',
     section TEXT NOT NULL DEFAULT '',
+    -- 'male' or 'female', required when an account is made or edited; '' = an account from
+    -- before gender was asked for, until the admin sets it (the admin account has none)
+    gender TEXT NOT NULL DEFAULT '',
     -- The school year this person is looking at; NULL = the current one (see school_years)
     view_year_id INTEGER REFERENCES school_years (id)
 );

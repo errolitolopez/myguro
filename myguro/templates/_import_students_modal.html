@@ -12,7 +12,7 @@
         <div id="import-choose">
           <ol class="small ps-3">
             <li><a href="{{ url_for('accounts.import_template') }}">{{ _("Download the template") }}</a>
-              {{ _("and fill in one student per row. Only") }} <strong>{{ _("Last name") }}</strong> {{ _("and") }} <strong>{{ _("First name") }}</strong> {{ _("are required.") }}</li>
+              {{ _("and fill in one student per row. Only") }} <strong>{{ _("Last name") }}</strong>, <strong>{{ _("First name") }}</strong> {{ _("and") }} <strong>{{ _("Gender") }}</strong> {{ _("are required.") }}</li>
             <li>{{ _("Empty username or password: one is made for them.") }}</li>
             <li>{{ _("Choose the file and press") }} <strong>{{ _("Check file") }}</strong>{{ _(". Nothing is saved until you press Import.") }}</li>
           </ol>
@@ -51,7 +51,7 @@
           <div id="import-new-table" class="table-responsive border rounded" style="max-height: 50vh;">
             <table class="table table-sm mb-0">
               <thead class="table-light"><tr>
-                <th>{{ _("Row") }}</th><th>{{ _("Name") }}</th><th>{{ _("Username") }}</th><th>{{ _("Grade") }}</th><th>{{ _("Section") }}</th><th>{{ _("Password") }}</th>
+                <th>{{ _("Row") }}</th><th>{{ _("Name") }}</th><th>{{ _("Gender") }}</th><th>{{ _("Username") }}</th><th>{{ _("Grade") }}</th><th>{{ _("Section") }}</th><th>{{ _("Password") }}</th>
               </tr></thead>
               <tbody id="import-preview-rows"></tbody>
             </table>

@@ -1,6 +1,6 @@
 """Reading students from an uploaded Excel file, and the template to fill in.
 
-Students: Last name, First name, Middle initial (optional) columns, or one Name column.
+Students: Last name, First name, Middle initial (optional) columns, or one Name column, and Gender.
 
 Only the reading is here (rows of text by column); the rules for each student are in
 services/accounts.py (AccountService.import_students). Activity sheets use Word, not Excel (docx_files.py).
@@ -18,7 +18,7 @@ from myguro.domain.accounts import GRADES
 from myguro.errors import ValidationError
 
 MAX_ROWS = 1000
-COLUMNS = ["Last name", "First name", "Middle initial", "Username", "Grade", "Section", "Password"]
+COLUMNS = ["Last name", "First name", "Middle initial", "Gender", "Username", "Grade", "Section", "Password"]
 # Column names people may use, lowercased -> the field. Instead of the three name columns, one
 # "Name" column written "Last, First" also works.
 HEADER_NAMES = {
@@ -27,6 +27,7 @@ HEADER_NAMES = {
     "middle initial": "middle_initial", "mi": "middle_initial", "m.i.": "middle_initial", "m.i": "middle_initial",
     "middle name": "middle_initial",
     "name": "name", "full name": "name", "student name": "name",
+    "gender": "gender", "sex": "gender",
     "username": "username", "user name": "username",
     "grade": "grade", "grade level": "grade",
     "section": "section",
@@ -77,12 +78,13 @@ def read_table(content, header_names, header_ok, header_message, empty_message, 
 
 
 def read_student_rows(content):
-    """[(row number, {last_name, first_name, middle_initial, name, username, grade, section,
-    password})] from an .xlsx file (bytes)."""
+    """[(row number, {last_name, first_name, middle_initial, name, gender, username, grade, section,
+    password})] from an .xlsx file (bytes). Gender is required, so a file without its column is refused at once
+    (instead of one problem on every row)."""
     return read_table(
         content, HEADER_NAMES,
-        lambda fields: {"last_name", "first_name"} <= fields or "name" in fields,
-        'The first row must have the column names: "Last name" and "First name" (or one "Name" column).',
+        lambda fields: ({"last_name", "first_name"} <= fields or "name" in fields) and "gender" in fields,
+        'The first row must have the column names: "Last name", "First name" (or one "Name" column) and "Gender".',
         "The file has no students.",
         MAX_ROWS, f"The file has more than {MAX_ROWS} students. Split it into smaller files.")
 
@@ -96,11 +98,14 @@ def template_xlsx_bytes(grades=GRADES):
     for cell in sheet[1]:
         cell.font = Font(bold=True)
         cell.fill = PatternFill("solid", fgColor="E9ECEF")
-    for letter, width in zip("ABCDEFG", (20, 24, 15, 18, 12, 16, 18)):
+    for letter, width in zip("ABCDEFGH", (20, 24, 15, 11, 18, 12, 16, 18)):
         sheet.column_dimensions[letter].width = width
     grade_list = DataValidation(type="list", formula1='"' + ",".join(grades) + '"', allow_blank=True)
-    grade_list.add(f"E2:E{MAX_ROWS + 1}")
+    grade_list.add(f"F2:F{MAX_ROWS + 1}")
     sheet.add_data_validation(grade_list)
+    gender_list = DataValidation(type="list", formula1='"Male,Female"', allow_blank=False)
+    gender_list.add(f"D2:D{MAX_ROWS + 1}")
+    sheet.add_data_validation(gender_list)
     sheet.freeze_panes = "A2"
 
     help_sheet = workbook.create_sheet("How to fill")
@@ -110,6 +115,7 @@ def template_xlsx_bytes(grades=GRADES):
         ["Last name", "Required, e.g. Bautista or Dela Cruz."],
         ["First name", "Required, e.g. Ana Marie."],
         ["Middle initial", "Optional, one letter, e.g. M."],
+        ["Gender", "Required. Male or Female (M or F also works)."],
         ["Username", "Optional. Leave empty to make one from the name (Bautista, Ana Marie -> abautista)."],
         ["Grade", "Optional. Kinder or Grade 1 to Grade 12 (you can also type just 9)."],
         ["Section", "Optional. Leave empty for irregular students."],
@@ -131,3 +137,4 @@ def template_xlsx_bytes(grades=GRADES):
     output = io.BytesIO()
     workbook.save(output)
     return output.getvalue()
+

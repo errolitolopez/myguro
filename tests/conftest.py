@@ -88,7 +88,7 @@ def admin():
 @pytest.fixture
 def supervisor(admin):
     """A supervisor (read-only, sees only the activity log), already past the forced password change."""
-    response = admin.post("/api/users", json={"role": "supervisor", "last_name": "Garcia", "first_name": "Sam",
+    response = admin.post("/api/users", json={"role": "supervisor", "gender": "female", "last_name": "Garcia", "first_name": "Sam",
                                               "username": "sgarcia", "password": "123qwe"})
     assert response.status_code == 201, response.get_json()
     client = login("sgarcia", "123qwe")
