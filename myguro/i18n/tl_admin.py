@@ -11,6 +11,16 @@ ADMIN = {
     "Create account": "Gumawa ng account",
     "Deactivate": "I-deactivate",
     "Edit details": "I-edit ang details",
+    # --- Terms (System settings) ---
+    "Terms": "Mga term",
+    "Activities given to a class go into the term of that day (in a break, the next term), and teachers can move them. The gradebook, the Activities list and the students' pages can then show one term at a time. DepEd's three terms for 2026-2027 are filled in; change them, or use quarters instead.":
+        "Ang mga activity na ibinigay sa isang class ay napupunta sa term ng araw na iyon (kapag bakasyon, sa susunod na term), at puwede itong ilipat ng mga teacher. Makikita na sa gradebook, sa listahan ng Activities at sa mga page ng estudyante ang isang term sa bawat pagkakataon. Nakalagay na ang tatlong term ng DepEd para sa 2026-2027; palitan ang mga ito, o gumamit ng quarters.",
+    "No terms yet. Add the first one below.": "Wala pang term. Idagdag ang una sa ibaba.",
+    "Could not load the terms.": "Hindi na-load ang mga term.",
+    "Delete {name}": "Burahin ang {name}",
+    "Now": "Ngayon",
+    "Tap again to delete": "I-tap ulit para burahin",
+    "Type the name and choose the first and last day.": "I-type ang pangalan at piliin ang una at huling araw.",
     # --- Update gender from Excel ---
     "Update gender from Excel": "I-update ang kasarian mula sa Excel",
     "Update": "I-update",

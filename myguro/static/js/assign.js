@@ -1,11 +1,13 @@
 // Assign popup in the activity editor: give the sheet to some of the teacher's classes,
 // each to everyone or to selected students, and/or to individual students who are in no class,
-// with an optional due date.
+// with an optional due date and the term it counts in.
 // Uses activityId, unsaved, el() and showEditorError() from activity-editor.js.
 
 let assignClasses = []; // the teacher's classes, each with .assignment (null = not given)
 let assignDirect = null; // the direct assignment (individual students, no class), or null
-let directDraft = null; // popup choices until Save: { due_date, students: Map of student id -> student }
+let directDraft = null; // popup choices until Save: { due_date, term_id, students: Map of student id -> student }
+let assignTerms = []; // the terms of the school year: [{id, name, start_day, end_day}]
+let defaultTermId = null; // the term new work goes into today (null when the year has no terms)
 
 const DIRECT_TITLE = t("Individual students");
 const DIRECT_SEARCH_DELAY = 300; // ms after the last key
@@ -90,9 +92,27 @@ async function loadAssignments() {
     const data = await response.json();
     assignClasses = data.classes;
     assignDirect = data.direct;
+    assignTerms = data.terms;
+    defaultTermId = data.default_term_id;
   } catch {
     showEditorError(t("Cannot reach the server."));
   }
+}
+
+// The Term row of a class or of the individual students: which term the work counts in (the gradebook and the
+// lists can show one term). Nothing when the school year has no terms. draft.term_id: a term id, or null.
+function termRow(draft, id) {
+  const row = el("div", "d-flex align-items-center gap-2 mb-2");
+  if (!assignTerms.length) return row;
+  const label = el("label", "small text-nowrap", t("Term"));
+  label.htmlFor = id;
+  const select = el("select", "form-select form-select-sm");
+  select.id = id;
+  select.style.maxWidth = "11rem";
+  fillTermSelect(select, assignTerms, draft.term_id === null ? "none" : draft.term_id, { withNone: true });
+  select.addEventListener("change", () => (draft.term_id = select.value === "none" ? null : Number(select.value)));
+  row.append(label, select);
+  return row;
 }
 
 // One class in the popup. Ticking it shows the due date and who gets it.
@@ -131,7 +151,7 @@ function assignItem(item) {
   due.style.maxWidth = "11rem";
   due.addEventListener("input", () => (draft.due_date = due.value || null));
   dueRow.append(dueLabel, due, el("span", "small text-body-secondary", "(optional)"));
-  options.append(dueRow);
+  options.append(dueRow, termRow(draft, `term-${item.id}`));
 
   // Everyone or selected students
   const who = el("div", "mb-1");
@@ -238,7 +258,7 @@ function directBlock() {
   due.style.maxWidth = "11rem";
   due.addEventListener("input", () => (directDraft.due_date = due.value || null));
   dueRow.append(dueLabel, due, el("span", "small text-body-secondary", "(optional)"));
-  box.append(dueRow);
+  box.append(dueRow, termRow(directDraft, "term-direct"));
 
   // Chosen students
   const chips = el("div", "d-flex flex-wrap gap-1 mb-2");
@@ -358,12 +378,14 @@ document.getElementById("assign-button").addEventListener("click", async () => {
     item.draft = {
       given: Boolean(given),
       due_date: given ? given.due_date : null,
+      term_id: given ? given.term_id : defaultTermId,
       everyone: given ? given.everyone : true,
       student_ids: new Set(given ? given.student_ids : []),
     };
   }
   directDraft = {
     due_date: assignDirect ? assignDirect.due_date : null,
+    term_id: assignDirect ? assignDirect.term_id : defaultTermId,
     students: new Map((assignDirect ? assignDirect.students : []).map((student) => [student.id, student])),
   };
   if (assignClasses.length === 0) {
@@ -387,12 +409,13 @@ assignSaveButton.addEventListener("click", async () => {
     .map((item) => ({
       class_id: item.id,
       due_date: item.draft.due_date,
+      term_id: item.draft.term_id,
       everyone: item.draft.everyone,
       student_ids: [...item.draft.student_ids],
     }));
   // No chosen students takes the direct assignment back.
   const direct = directDraft.students.size
-    ? { due_date: directDraft.due_date, student_ids: [...directDraft.students.keys()] }
+    ? { due_date: directDraft.due_date, term_id: directDraft.term_id, student_ids: [...directDraft.students.keys()] }
     : null;
 
   const stopLoading = startLoading(assignSaveButton);

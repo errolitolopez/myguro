@@ -50,6 +50,12 @@ MESSAGES = {
     "Choose grades from the list.": "Pumili ng mga grade mula sa listahan.",
     "Choose a grade, section or gender to change.": "Pumili ng grade, section o kasarian na babaguhin.",
     "Choose a gender.": "Pumili ng kasarian.",
+    "A school year can have at most {MAX_TERMS_PER_YEAR} terms.": "Hanggang {MAX_TERMS_PER_YEAR} term lang ang isang school year.",
+    "Choose a term from the list.": "Pumili ng term mula sa listahan.",
+    "Term not found.": "Hindi nakita ang term.",
+    "The days overlap with {value} ({value2} to {value3}).": "Nagsasapaw ang mga araw sa {value} ({value2} hanggang {value3}).",
+    "There is already a term named {name}.": "May term na nang may pangalang {name}.",
+    "Type the name of the term.": "I-type ang pangalan ng term.",
     "The name is missing.": "Walang pangalan.",
     "The same student as row {value}.": "Parehong estudyante ng row {value}.",
     "The file needs a column of names (\"Name\", \"Student\", or \"Last name\" and \"First name\") and a Gender column.":

@@ -83,6 +83,40 @@
       <div id="year-status" class="small text-body-secondary mt-2"></div>
     </div>
   </section>
+
+  <!-- The terms of the school year being looked at: work given to a class goes into the term of that day. -->
+  <section class="card mb-3" aria-labelledby="terms-title">
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold bi bi-calendar-range" id="terms-title"> {{ _("Terms") }}</span>
+      <span class="badge text-bg-secondary" id="terms-year"></span>
+    </div>
+    <div class="card-body">
+      <div class="form-text mb-2">
+        {{ _("Activities given to a class go into the term of that day (in a break, the next term), and teachers can move them. The gradebook, the Activities list and the students' pages can then show one term at a time. DepEd's three terms for 2026-2027 are filled in; change them, or use quarters instead.") }}
+      </div>
+      <div id="terms-empty" class="small text-body-secondary mb-2 d-none">{{ _("No terms yet. Add the first one below.") }}</div>
+      <ul id="term-list" class="list-group mb-3"></ul>
+      <form id="term-form" class="row g-2 align-items-end" novalidate>
+        <div class="col-12 col-sm-4">
+          <label for="term-name" class="form-label small mb-1">{{ _("Name") }}</label>
+          <input id="term-name" class="form-control" maxlength="30" autocomplete="off" placeholder="Term 1">
+        </div>
+        <div class="col-6 col-sm-3">
+          <label for="term-start" class="form-label small mb-1">{{ _("First day") }}</label>
+          <input id="term-start" type="date" class="form-control">
+        </div>
+        <div class="col-6 col-sm-3">
+          <label for="term-end" class="form-label small mb-1">{{ _("Last day") }}</label>
+          <input id="term-end" type="date" class="form-control">
+        </div>
+        <div class="col-12 col-sm-2 d-flex gap-2">
+          <button id="term-save" type="submit" class="btn btn-success flex-grow-1 bi bi-plus-lg">{{ _("Add") }}</button>
+          <button id="term-cancel" type="button" class="btn btn-outline-secondary d-none bi bi-x-lg" aria-label="{{ _("Cancel") }}"></button>
+        </div>
+      </form>
+      <div id="term-error" class="alert alert-danger py-2 mt-2 mb-0 d-none" role="alert"></div>
+    </div>
+  </section>
   </section>
 
   <section id="popups" class="mb-4">
@@ -261,4 +295,5 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/settings.js') }}"></script>
+<script src="{{ url_for('static', filename='js/terms-settings.js') }}"></script>
 {% endblock %}

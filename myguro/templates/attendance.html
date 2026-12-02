@@ -20,10 +20,15 @@
     </div>
   </header>
 
-  <!-- Export the record: the current month by default; clear both days for every day with a mark -->
+  <!-- Export the record: the current month by default, or a term's days; clear both days for every day with a mark -->
   <div id="export-panel" class="collapse">
     <div class="card card-body mb-3">
       <div class="d-flex flex-wrap align-items-end gap-2">
+        <!-- Picking a term fills From and To with its first and last day (hidden when the year has no terms) -->
+        <div id="export-term-box" class="d-none">
+          <label for="export-term" class="form-label small mb-1">{{ _("Days") }}</label>
+          <select id="export-term" class="form-select form-select-sm"></select>
+        </div>
         <div>
           <label for="export-from" class="form-label small mb-1">{{ _("From") }}</label>
           <input id="export-from" type="date" class="form-control form-control-sm">

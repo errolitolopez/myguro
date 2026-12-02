@@ -540,3 +540,42 @@ async function putStatus(assignmentId, next, name, current) {
     body: JSON.stringify({ status: next }),
   });
 }
+
+// --- Terms of the school year (term filters) --------------------------------------------
+
+// The terms of the year being looked at: { terms: [{id, name, start_day, end_day}], current_id, default_id },
+// or null when they could not be loaded (the page then works without a term filter).
+async function loadTerms() {
+  try {
+    const response = await apiFetch("/api/terms");
+    return response && response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// termRangeText({start_day: "2026-09-16", end_day: "2026-12-18"}) -> "Sep 16, 2026 – Dec 18, 2026"
+function termRangeText(term) {
+  return `${formatDay(term.start_day)} – ${formatDay(term.end_day)}`;
+}
+
+// Fills a term <select>: an option per term, plus "Whole year" first when withAll, and "No term" last when withNone
+// (work given while the year had no terms). Values: "all", a term id, "none". Picks chosen when it is there.
+// fillTermSelect(select, terms, "3", { withAll: true })
+function fillTermSelect(select, terms, chosen, { withAll = false, withNone = false } = {}) {
+  const options = [];
+  if (withAll) options.push(new Option(t("Whole year"), "all"));
+  for (const term of terms) options.push(new Option(term.name, String(term.id)));
+  if (withNone) options.push(new Option(t("No term"), "none"));
+  select.replaceChildren(...options);
+  const values = options.map((option) => option.value);
+  select.value = values.includes(String(chosen)) ? String(chosen) : values[0] || "";
+}
+
+// Whether an item given in a term (its term_id, null = no term) is shown for the chosen filter value.
+// inTerm(3, "3") -> true; inTerm(null, "none") -> true; inTerm(2, "all") -> true
+function inTerm(termId, filter) {
+  if (filter === "all" || filter === "" || filter === undefined) return true;
+  if (filter === "none") return termId === null || termId === undefined;
+  return String(termId) === String(filter);
+}

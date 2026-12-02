@@ -4,12 +4,16 @@ CREATE TABLE IF NOT EXISTS (schema.sql) skips tables that already exist, so chan
 are handled here: upgrade_old_tables() runs before schema.sql, add_missing_columns() after.
 """
 
-from datetime import date
+from datetime import date, datetime, timezone
 
+from myguro.config import SCHOOL_TIMEZONE
 from myguro.domain.accounts import display_name, guess_name_parts
 from myguro.domain.deped_calendar import LOCAL_HOLIDAYS, SCHOOL_EVENTS
+from myguro.domain.terms import DEPED_TERMS, DEPED_YEAR_NAME, term_for_day
 
 DEPED_CALENDAR_SETTING = "deped_calendar_2026_loaded"  # a new school year's list gets a new key
+DEPED_TERMS_SETTING = "deped_terms_2026_loaded"
+ASSIGNMENT_TERMS_SETTING = "assignment_terms_filled"
 
 # Tables from before students became accounts (when they joined with a class code + PIN).
 OLD_CLASS_TABLES = ["submission_answers", "submissions", "questions", "activities", "students", "classes"]
@@ -230,6 +234,33 @@ def load_deped_calendar(db):
         if not db.execute("SELECT 1 FROM local_holidays WHERE day = ? AND name = ? COLLATE NOCASE", (day, name)).fetchone():
             db.execute("INSERT INTO local_holidays (day, name) VALUES (?, ?)", (day, name))
     db.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (DEPED_CALENDAR_SETTING,))
+    db.commit()
+
+
+def add_terms(db):
+    """Terms (item 70): the assignments' term_id column; DepEd's three terms for SY 2026-2027, once (the setting
+    keeps a term the admin deleted from coming back); and, once, each assignment made before terms existed put
+    in the term of the day it was given. Safe to run again."""
+    if "term_id" not in [row["name"] for row in db.execute("PRAGMA table_info(assignments)")]:
+        db.execute("ALTER TABLE assignments ADD COLUMN term_id INTEGER REFERENCES terms (id)")
+    if not db.execute("SELECT 1 FROM settings WHERE key = ?", (DEPED_TERMS_SETTING,)).fetchone():
+        year = db.execute("SELECT id FROM school_years WHERE name = ?", (DEPED_YEAR_NAME,)).fetchone()
+        if year and not db.execute("SELECT 1 FROM terms WHERE school_year_id = ?", (year["id"],)).fetchone():
+            db.executemany("INSERT INTO terms (school_year_id, name, start_day, end_day) VALUES (?, ?, ?, ?)",
+                           [(year["id"], *term) for term in DEPED_TERMS])
+        db.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (DEPED_TERMS_SETTING,))
+    if not db.execute("SELECT 1 FROM settings WHERE key = ?", (ASSIGNMENT_TERMS_SETTING,)).fetchone():
+        terms = {}
+        for row in db.execute("SELECT id, school_year_id, assigned_at FROM assignments WHERE term_id IS NULL").fetchall():
+            if row["school_year_id"] not in terms:
+                terms[row["school_year_id"]] = db.execute(
+                    "SELECT * FROM terms WHERE school_year_id = ? ORDER BY start_day, id", (row["school_year_id"],)).fetchall()
+            # assigned_at is UTC; the term follows the school's calendar day
+            given = datetime.fromisoformat(row["assigned_at"]).replace(tzinfo=timezone.utc).astimezone(SCHOOL_TIMEZONE)
+            term = term_for_day(terms[row["school_year_id"]], given.date().isoformat())
+            if term:
+                db.execute("UPDATE assignments SET term_id = ? WHERE id = ?", (term["id"], row["id"]))
+        db.execute("INSERT INTO settings (key, value) VALUES (?, '1')", (ASSIGNMENT_TERMS_SETTING,))
     db.commit()
 
 

@@ -4,7 +4,7 @@ from myguro.domain.log import CATEGORIES, clean_summary
 from myguro.errors import ValidationError
 from myguro.repositories import (
     ActivityRepository, AssignmentRepository, ClassRepository, LogRepository, SchoolYearRepository,
-    SettingsRepository, SubmissionRepository, UserRepository,
+    SettingsRepository, SubmissionRepository, TermRepository, UserRepository,
 )
 
 
@@ -23,6 +23,7 @@ class Service:
         self.submissions = SubmissionRepository(db)
         self.settings = SettingsRepository(db)
         self.years = SchoolYearRepository(db)
+        self.terms = TermRepository(db)
         self.logs = LogRepository(db)
 
     def year_id(self):

@@ -18,8 +18,9 @@ from myguro.repositories.schedule import ScheduleRepository
 from myguro.repositories.school_years import SchoolYearRepository
 from myguro.repositories.settings import SettingsRepository
 from myguro.repositories.submissions import SubmissionRepository
+from myguro.repositories.terms import TermRepository
 from myguro.repositories.time_clock import TimeClockRepository
 from myguro.repositories.users import UserRepository
 
 __all__ = ["ActivityRepository", "AiCheckRepository", "AssignmentRepository", "AttendanceRepository", "ChatRepository", "ClassRepository", "DeviceRepository", "FeedbackRepository", "HolidayRepository", "LogRepository", "NotificationRepository", "RecoveryRepository", "ScheduleRepository", "SchoolEventRepository", "SchoolYearRepository",
-           "SettingsRepository", "SubmissionRepository", "TimeClockRepository", "UserRepository"]
+           "SettingsRepository", "SubmissionRepository", "TermRepository", "TimeClockRepository", "UserRepository"]

@@ -7,11 +7,13 @@ from myguro.services.activities import ActivityService
 from myguro.services.base import Service
 from myguro.services.classes import MAX_SEARCH_RESULTS, ClassService
 from myguro.services.presenters import class_title, user_json
+from myguro.services.terms import TermService
 
 
 class AssignmentService(Service):
     """Giving a teacher's sheet to classes (everyone or chosen students) and directly to individual
-    students, with an optional due date."""
+    students, with an optional due date. Each class or group's assignment is in a term: the term of the day it
+    is given unless the teacher picks another (term_id; null = no term)."""
 
     def overview(self, activity_id):
         """All the teacher's classes with their students, and how the sheet is given to each
@@ -26,6 +28,7 @@ class AssignmentService(Service):
                 assignment = {
                     "id": row["id"],
                     "due_date": row["due_date"],
+                    "term_id": row["term_id"],
                     "everyone": bool(row["everyone"]),
                     "student_ids": self.assignments.chosen_students(row["id"]),
                 }
@@ -40,13 +43,29 @@ class AssignmentService(Service):
             direct = {
                 "id": direct_row["id"],
                 "due_date": direct_row["due_date"],
+                "term_id": direct_row["term_id"],
                 "student_ids": [student["id"] for student in students],
                 "students": students,
             }
-        return {"classes": classes, "direct": direct, "today": school_today().isoformat()}
+        terms = TermService(self.db, self.user).overview()
+        return {"classes": classes, "direct": direct, "today": school_today().isoformat(),
+                "terms": terms["terms"], "default_term_id": terms["default_id"]}
+
+    def clean_term(self, posted, year_id):
+        """The term posted for one class or group: a term id, None (no term), or ... when not sent (a new
+        assignment then goes into today's term, and an existing one keeps its own)."""
+        if "term_id" not in posted:
+            return ...
+        return TermService(self.db, self.user).check_in_year(posted["term_id"], year_id)
+
+    def term_for(self, existing, term, year_id):
+        """The term an assignment will have: the posted one, else the one it has, else today's term."""
+        if term is not ...:
+            return term
+        return existing["term_id"] if existing else TermService(self.db, self.user).default_term_id(year_id)
 
     def clean_assignment(self, posted):
-        """One posted assignment: {class_id, everyone, student_ids, due_date}."""
+        """One posted assignment: {class_id, everyone, student_ids, due_date, term_id (optional)}."""
         if not isinstance(posted, dict):
             raise ValidationError("An assignment is not valid.")
         class_row = self.classes.get_for_teacher(posted.get("class_id"), self.user["id"])
@@ -64,7 +83,8 @@ class AssignmentService(Service):
             if not set(student_ids) <= in_class:
                 raise ValidationError(f"{label}: a chosen student is not in this class.")
             student_ids = sorted(set(student_ids))
-        return {"class_id": class_row["id"], "everyone": everyone, "student_ids": student_ids, "due_date": due_date}
+        return {"class_id": class_row["id"], "everyone": everyone, "student_ids": student_ids, "due_date": due_date,
+                "term": self.clean_term(posted, class_row["school_year_id"])}
 
     def search_students(self, activity_id, query="", grade=None, section=None):
         """Search the school's active students to give the sheet to directly: name, username or
@@ -83,7 +103,7 @@ class AssignmentService(Service):
         }
 
     def clean_direct(self, posted):
-        """{due_date, student_ids} for the individual students, or None to take it back.
+        """{due_date, student_ids, term} for the individual students, or None to take it back.
         Students are the whole school's, so they need not be in the teacher's classes."""
         if posted is None:
             return None
@@ -97,15 +117,16 @@ class AssignmentService(Service):
             is_id = isinstance(student_id, int) and not isinstance(student_id, bool)
             if not is_id or self.users.get_student(student_id, active_only=True) is None:
                 raise ValidationError(f"{DIRECT_CLASS_NAME}: a chosen student was not found or is deactivated.")
-        return {"due_date": due_date, "student_ids": sorted(set(student_ids))}
+        return {"due_date": due_date, "student_ids": sorted(set(student_ids)), "term": self.clean_term(posted, self.year_id())}
 
     def log_giving(self, action, summary, title, group, assignment_id):
         """An activity log entry about giving a sheet to a class (group = its name) or to individual students."""
         self.log(action, "giving", summary, ("assignment", assignment_id, f"{title} - {group}"))
 
-    def changed(self, existing, everyone, due_date, student_ids):
-        """Whether an existing assignment differs from what was posted (who gets it, or the due date)."""
+    def changed(self, existing, everyone, due_date, student_ids, term_id):
+        """Whether an existing assignment differs from what was posted (who gets it, the due date or the term)."""
         return (bool(existing["everyone"]) != bool(everyone) or existing["due_date"] != due_date
+                or existing["term_id"] != term_id
                 or set(self.assignments.chosen_students(existing["id"])) != set(student_ids))
 
     def save_direct(self, activity_id, direct):
@@ -122,14 +143,16 @@ class AssignmentService(Service):
             self.log_giving("assignment.taken_back", f"Took back {title} from {DIRECT_CLASS_NAME}.", title,
                             DIRECT_CLASS_NAME, existing["id"])
             return
+        term_id = self.term_for(existing, direct["term"], self.year_id())
         if existing:
             assignment_id = existing["id"]
-            if self.changed(existing, True, direct["due_date"], direct["student_ids"]):
+            if self.changed(existing, True, direct["due_date"], direct["student_ids"], term_id):
                 self.log_giving("assignment.updated", f"Changed how {title} is given to {DIRECT_CLASS_NAME}.", title,
                                 DIRECT_CLASS_NAME, assignment_id)
             self.assignments.update(assignment_id, True, direct["due_date"])
+            self.assignments.set_term(assignment_id, term_id)
         else:
-            assignment_id = self.assignments.create(activity_id, None, True, direct["due_date"], self.year_id())
+            assignment_id = self.assignments.create(activity_id, None, True, direct["due_date"], self.year_id(), term_id)
             self.log_giving("assignment.given", f"Gave {title} to {plural(len(direct['student_ids']), 'student')} "
                             f"({DIRECT_CLASS_NAME}).", title, DIRECT_CLASS_NAME, assignment_id)
         self.assignments.set_chosen_students(assignment_id, direct["student_ids"])
@@ -162,13 +185,17 @@ class AssignmentService(Service):
             if assignment["class_id"] in old:
                 assignment_id = old.pop(assignment["class_id"])
                 existing = self.assignments.get(activity_id, assignment["class_id"])
-                if self.changed(existing, assignment["everyone"], assignment["due_date"], assignment["student_ids"]):
+                term_id = self.term_for(existing, assignment["term"], year_id)
+                if self.changed(existing, assignment["everyone"], assignment["due_date"], assignment["student_ids"],
+                                term_id):
                     self.log_giving("assignment.updated", f"Changed how {title} is given to {class_name}.", title,
                                     class_name, assignment_id)
                 self.assignments.update(assignment_id, assignment["everyone"], assignment["due_date"])
+                self.assignments.set_term(assignment_id, term_id)
             else:
                 assignment_id = self.assignments.create(activity_id, assignment["class_id"], assignment["everyone"],
-                                                        assignment["due_date"], year_id)
+                                                        assignment["due_date"], year_id,
+                                                        self.term_for(None, assignment["term"], year_id))
                 self.log_giving("assignment.given", f"Gave {title} to {class_name}"
                                 + (f", due {assignment['due_date']}." if assignment["due_date"] else "."), title,
                                 class_name, assignment_id)

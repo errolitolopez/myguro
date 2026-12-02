@@ -17,6 +17,10 @@
       <label class="btn btn-toggle" for="show-done">{{ _("Submitted") }} <span id="count-done"></span></label>
     </div>
   </div>
+  <!-- Which term's activities are listed (hidden when the school year has no terms) -->
+  <select id="term-filter" class="form-select form-select-sm w-auto mb-3 d-none" aria-label="{{ _("Term") }}"></select>
+  <!-- Work still to do in other terms, so a filter never hides it -->
+  <div id="other-terms" class="alert alert-warning py-2 small d-none" role="status"></div>
 
   <div id="activity-list">
     <div class="list-group">

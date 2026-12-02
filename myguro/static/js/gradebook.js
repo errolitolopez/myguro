@@ -1,7 +1,8 @@
 // Class gradebook (teacher): a row per student, a column per activity given to the class, the
 // score that counts in each cell and the student's average. Tapping a score opens the checking
 // page; tapping an activity name opens its results. The server sends the students Male A to Z, then Female, then
-// those with no gender set; each group gets a label row here.
+// those with no gender set; each group gets a label row here. The term filter shows the activities given in one
+// term (it opens on the current term) or the whole year; the export buttons follow it.
 
 const classId = document.querySelector("main").dataset.classId;
 let book = null; // from /api/classes/<id>/gradebook
@@ -10,6 +11,9 @@ const head = document.getElementById("gradebook-head");
 const body = document.getElementById("gradebook-body");
 const foot = document.getElementById("gradebook-foot");
 const searchInput = document.getElementById("search");
+const termFilter = document.getElementById("term-filter");
+// The term in the address (?term=3) wins, so a reload or a shared link shows the same term.
+const termFromAddress = new URLSearchParams(window.location.search).get("term");
 
 function el(tag, className = "", text = "") {
   const element = document.createElement(tag);
@@ -146,9 +150,20 @@ function rowMessage(text, columns) {
   return row;
 }
 
+// The export buttons download the term on screen: /classes/3/gradebook.xlsx?term=2
+function updateExportLinks() {
+  for (const kind of ["xlsx", "pdf"]) {
+    const link = document.getElementById(`export-${kind}`);
+    const url = new URL(link.href, window.location.origin);
+    url.searchParams.set("term", termFilter.value || "all");
+    link.href = url.pathname + url.search;
+  }
+}
+
 async function loadGradebook() {
+  const term = termFilter.value || "all";
   try {
-    const response = await apiFetch(`/api/classes/${classId}/gradebook`);
+    const response = await apiFetch(`/api/classes/${classId}/gradebook?term=${encodeURIComponent(term)}`);
     if (!response) return;
     if (!response.ok) {
       showError("gradebook-error", t("Could not load the gradebook."));
@@ -157,7 +172,7 @@ async function loadGradebook() {
     hideError("gradebook-error");
     book = await response.json();
     document.getElementById("gradebook-details").textContent = [
-      book.class.name, book.class.subject,
+      book.class.name, book.class.subject, book.term ? (book.term.id ? book.term.name : t("No term")) : t("Whole year"),
       plural(book.students.length, "student"), plural(book.activities.length, "activity", "activities"),
     ].filter(Boolean).join(" · ");
     render();
@@ -167,4 +182,21 @@ async function loadGradebook() {
 }
 
 searchInput.addEventListener("input", render);
-loadGradebook();
+termFilter.addEventListener("change", () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("term", termFilter.value);
+  history.replaceState(null, "", url.pathname + url.search);
+  updateExportLinks();
+  loadGradebook();
+});
+
+// The terms first (the filter opens on the current term, else the whole year), then the gradebook.
+(async () => {
+  const terms = await loadTerms();
+  if (terms && terms.terms.length) {
+    fillTermSelect(termFilter, terms.terms, termFromAddress || terms.current_id || "all", { withAll: true, withNone: true });
+    termFilter.classList.remove("d-none");
+  }
+  updateExportLinks();
+  loadGradebook();
+})();

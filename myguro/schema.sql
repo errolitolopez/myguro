@@ -38,6 +38,16 @@ CREATE TABLE IF NOT EXISTS school_years (
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- The terms of a school year (DepEd's Term 1-3, or quarters), set by the admin. Days are "YYYY-MM-DD"
+-- (school time), both included; the terms of one year never overlap. Work given to a class goes into a term.
+CREATE TABLE IF NOT EXISTS terms (
+    id INTEGER PRIMARY KEY,
+    school_year_id INTEGER NOT NULL REFERENCES school_years (id),
+    name TEXT NOT NULL,
+    start_day TEXT NOT NULL,
+    end_day TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 CREATE TABLE IF NOT EXISTS classes (
     id INTEGER PRIMARY KEY,
@@ -116,6 +126,9 @@ CREATE TABLE IF NOT EXISTS assignments (
     -- When the teacher last re-opened it after a close (UTC); NULL = never. Every submission after a
     -- re-open is late, because the students had their chance before the close
     reopened_at TEXT,
+    -- The term it counts in (the gradebook and lists can show one term). Set from the day it is given; the
+    -- teacher can move it. NULL = no term (the year has no terms, or the term was deleted)
+    term_id INTEGER REFERENCES terms (id),
     assigned_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (activity_id, class_id)
 );

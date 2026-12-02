@@ -225,6 +225,12 @@ TAGLISH = {
     "Average {percent}%": "Average {percent}%",
     "Nothing has been given to you yet.": "Wala pang ibinibigay sa iyo.",
     "Could not load your record.": "Hindi na-load ang record mo.",
+    # --- Terms (the term filters on the teacher's and the student's pages) ---
+    "Term": "Term",
+    "Whole year": "Buong taon",
+    "No term": "Walang term",
+    "Show the whole year": "Ipakita ang buong taon",
+    "{count} more to do in other terms.": "{count} pa ang gagawin sa ibang term.",
     # --- The answer page ---
     "Activity": "Activity",
     "No answer": "Walang sagot",

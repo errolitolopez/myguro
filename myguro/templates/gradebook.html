@@ -48,15 +48,19 @@
       <div class="small text-body-secondary" id="gradebook-details">{{ _("Loading...") }}</div>
     </div>
     <div class="d-flex flex-wrap justify-content-end gap-2">
-      <a class="btn btn-sm btn-outline-success text-nowrap bi bi-file-earmark-excel"
+      <a id="export-xlsx" class="btn btn-sm btn-outline-success text-nowrap bi bi-file-earmark-excel"
          href="{{ url_for('classes.gradebook_export', class_id=class_id, kind='xlsx') }}">{{ _("Export Excel") }}</a>
-      <a class="btn btn-sm btn-outline-danger text-nowrap bi bi-file-earmark-pdf"
+      <a id="export-pdf" class="btn btn-sm btn-outline-danger text-nowrap bi bi-file-earmark-pdf"
          href="{{ url_for('classes.gradebook_export', class_id=class_id, kind='pdf') }}">{{ _("Export PDF") }}</a>
     </div>
   </header>
 
-  <input id="search" type="search" class="form-control form-control-sm mb-2" placeholder="{{ _("Search name, username or section") }}"
-         aria-label="{{ _("Search students") }}" autocomplete="off">
+  <div class="d-flex gap-2 mb-2">
+    <!-- Which term's activities are the columns (hidden when the school year has no terms) -->
+    <select id="term-filter" class="form-select form-select-sm w-auto d-none" aria-label="{{ _("Term") }}"></select>
+    <input id="search" type="search" class="form-control form-control-sm" placeholder="{{ _("Search name, username or section") }}"
+           aria-label="{{ _("Search students") }}" autocomplete="off">
+  </div>
 
   <div class="gb-scroll border rounded mb-2">
     <table class="table table-sm mb-0 align-middle bg-body small" id="gradebook-table">

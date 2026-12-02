@@ -116,12 +116,37 @@ function isTodo(activity) {
   return !activity.done || activity.status === "in_progress";
 }
 
+const termFilter = document.getElementById("term-filter");
+
+// The activities of the chosen term (all of them without terms, or with "Whole year").
+function activitiesInTerm() {
+  return activities.filter((activity) => inTerm(activity.term_id, termFilter.value || "all"));
+}
+
+// "2 more to do in other terms. Show the whole year": the filter never hides work that still has to be done.
+function showOtherTerms() {
+  const box = document.getElementById("other-terms");
+  const hidden = activities.filter((activity) => isTodo(activity) && !inTerm(activity.term_id, termFilter.value || "all"));
+  box.classList.toggle("d-none", hidden.length === 0);
+  if (!hidden.length) return;
+  const link = document.createElement("button");
+  link.type = "button";
+  link.className = "btn btn-link btn-sm p-0 align-baseline";
+  link.textContent = t("Show the whole year");
+  link.addEventListener("click", () => {
+    termFilter.value = "all";
+    termFilter.dispatchEvent(new Event("change"));
+  });
+  box.replaceChildren(`${t("{count} more to do in other terms.", { count: hidden.length })} `, link);
+}
+
 function render() {
+  showOtherTerms();
   const showDone = document.getElementById("show-done").checked;
   // Once submitted it is under Submitted; Try again moves it back to To do until it is submitted again.
   const subject = chosenSubject(); // null = the list of subjects
   const teacher = chosenTeacher();
-  const inSubject = activities.filter((activity) => subject === null
+  const inSubject = activitiesInTerm().filter((activity) => subject === null
     || (subjectKey(activity.subject) === subject && (teacher === null || activity.teacher_id === teacher)));
   const todo = inSubject.filter(isTodo);
   const done = inSubject.filter((activity) => !isTodo(activity));
@@ -130,7 +155,7 @@ function render() {
 
   const shown = showDone ? done : todo;
   // The page address keeps the To do / Submitted choice when a subject is opened or closed.
-  const extraQuery = showDone ? "&show=done" : "";
+  const extraQuery = (showDone ? "&show=done" : "") + (termFilter.value ? `&term=${encodeURIComponent(termFilter.value)}` : "");
   if (shown.length === 0) {
     const box = document.createElement("div");
     box.className = "list-group";
@@ -175,7 +200,22 @@ document.querySelectorAll('input[name="show"]').forEach((radio) => radio.addEven
   history.replaceState(null, "", params.toString() ? `?${params}` : window.location.pathname);
   render();
 }));
+// The term is kept in the address too (?term=3), so the subject pages and a reload keep it.
+termFilter.addEventListener("change", () => {
+  const params = new URLSearchParams(window.location.search);
+  params.set("term", termFilter.value);
+  history.replaceState(null, "", `?${params}`);
+  render();
+});
 document.getElementById("show-done").checked = new URLSearchParams(window.location.search).get("show") === "done";
 document.getElementById("show-todo").checked = !document.getElementById("show-done").checked;
 
-loadActivities();
+(async () => {
+  const terms = await loadTerms();
+  if (terms && terms.terms.length) {
+    const fromAddress = new URLSearchParams(window.location.search).get("term");
+    fillTermSelect(termFilter, terms.terms, fromAddress || terms.current_id || "all", { withAll: true, withNone: true });
+    termFilter.classList.remove("d-none");
+  }
+  loadActivities();
+})();

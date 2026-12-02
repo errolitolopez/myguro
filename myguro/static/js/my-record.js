@@ -1,5 +1,8 @@
 // Student: their record. One card per teacher and subject, a row per activity with the score, and the
-// subject's average. Only scores the teacher released are here (the server leaves the others out).
+// subject's average. Only scores the teacher released are here (the server leaves the others out). The term filter
+// shows one term's activities and averages (it opens on the current term) or the whole year.
+
+const termFilter = document.getElementById("term-filter");
 
 const subjectsBox = document.getElementById("subjects");
 const overviewBox = document.getElementById("overview");
@@ -123,7 +126,7 @@ function renderRecord(record) {
 
 async function loadRecord() {
   try {
-    const response = await apiFetch("/api/my-record");
+    const response = await apiFetch(`/api/my-record?term=${encodeURIComponent(termFilter.value || "all")}`);
     if (!response) return;
     if (!response.ok) {
       showError("record-error", t("Could not load your record."));
@@ -136,4 +139,20 @@ async function loadRecord() {
   }
 }
 
-loadRecord();
+termFilter.addEventListener("change", () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("term", termFilter.value);
+  history.replaceState(null, "", url.pathname + url.search);
+  loadRecord();
+});
+
+// The terms first (the term in the address, else the current term, else the whole year), then the record.
+(async () => {
+  const terms = await loadTerms();
+  if (terms && terms.terms.length) {
+    const fromAddress = new URLSearchParams(window.location.search).get("term");
+    fillTermSelect(termFilter, terms.terms, fromAddress || terms.current_id || "all", { withAll: true, withNone: true });
+    termFilter.classList.remove("d-none");
+  }
+  loadRecord();
+})();

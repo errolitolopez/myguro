@@ -1,6 +1,6 @@
 """Students: My activities, My record and answering."""
 
-from flask import Blueprint, jsonify, redirect, render_template, url_for
+from flask import Blueprint, jsonify, redirect, render_template, request, url_for
 
 from myguro.config import school_today
 from myguro.database import get_db
@@ -43,7 +43,8 @@ def api_list():
 @bp.get("/api/my-record")
 @role_required_api("student")
 def api_record():
-    return jsonify(record=service().record())
+    """?term= all (the default), none, or a term id: only the activities given in that term."""
+    return jsonify(record=service().record(request.args.get("term", "all")))
 
 
 @bp.get("/api/my-activities/<int:assignment_id>")

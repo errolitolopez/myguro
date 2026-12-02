@@ -1,10 +1,13 @@
 // Teacher's learning activity sheets: first the subjects, tap one to open its page with the
-// activities of that subject (tap one to edit), and start new ones.
+// activities of that subject (tap one to edit), and start new ones. The term filter lists the work given in one
+// term (it opens on the current term): a sheet shows only its classes of that term, and sheets not given yet are
+// always listed (they are in no term yet).
 
 let activities = []; // all of the teacher's sheets; the search filters them here
 
 const list = document.getElementById("activity-list");
 const searchInput = document.getElementById("search");
+const termFilter = document.getElementById("term-filter");
 const modalElement = document.getElementById("new-activity-modal");
 const form = document.getElementById("new-activity-form");
 const titleInput = document.getElementById("new-title");
@@ -133,25 +136,44 @@ function activityListElement(items) {
   return box;
 }
 
+// The chosen term as it goes in a link, so a subject's page keeps it: "&term=3" ("" without terms).
+function termQuery() {
+  return termFilter.value ? `&term=${encodeURIComponent(termFilter.value)}` : "";
+}
+
+// The sheets for the chosen term, each with only the classes or groups given in it. A sheet given only in other
+// terms is left out; a sheet not given yet stays.
+function activitiesInTerm() {
+  const filter = termFilter.value || "all";
+  return activities
+    .map((activity) => ({ ...activity, given_to: activity.given_to.filter((given) => inTerm(given.term_id, filter)) }))
+    .filter((activity, index) => activity.given_to.length > 0 || activities[index].given_to.length === 0);
+}
+
 function render() {
   const query = searchInput.value.trim().toLowerCase();
   const subject = chosenSubject(); // null = the list of subjects
-  const matches = activities.filter(
+  const all = activities;
+  const activitiesShown = activitiesInTerm();
+  const matches = activitiesShown.filter(
     (activity) => activity.title.toLowerCase().includes(query) || activity.subject.toLowerCase().includes(query),
   );
-  if (activities.length === 0) {
+  if (all.length === 0) {
     list.replaceChildren(messageItem(t("No activities yet. Tap + New activity to write your first one.")));
   } else if (subject !== null) {
     // One subject's page: its activities (the search narrows them)
     const inSubject = matches.filter((activity) => subjectKey(activity.subject) === subject);
-    const label = groupBySubject(activities).find((group) => group.key === subject)?.label || t("No subject");
-    list.replaceChildren(subjectHeaderElement(label),
-      inSubject.length ? activityListElement(inSubject) : messageItem(t("No activity matches your search.")));
+    const label = groupBySubject(all).find((group) => group.key === subject)?.label || t("No subject");
+    list.replaceChildren(subjectHeaderElement(label, termQuery()),
+      inSubject.length ? activityListElement(inSubject)
+        : messageItem(query ? t("No activity matches your search.") : t("No activity given in this term.")));
   } else if (query) {
     // Searching on the subjects page lists the matches from every subject
     list.replaceChildren(matches.length ? activityListElement(matches) : messageItem(t("No activity matches your search.")));
+  } else if (activitiesShown.length === 0) {
+    list.replaceChildren(messageItem(t("No activity given in this term.")));
   } else {
-    list.replaceChildren(subjectListElement(groupBySubject(activities)));
+    list.replaceChildren(subjectListElement(groupBySubject(activitiesShown), termQuery()));
   }
 }
 
@@ -234,6 +256,12 @@ async function loadActivities() {
 }
 
 searchInput.addEventListener("input", render);
+termFilter.addEventListener("change", () => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("term", termFilter.value);
+  history.replaceState(null, "", url.pathname + url.search);
+  render();
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -279,4 +307,13 @@ modalElement.addEventListener("show.bs.modal", () => {
 });
 modalElement.addEventListener("shown.bs.modal", () => titleInput.focus());
 
-loadActivities();
+// The terms first (the filter opens on the term in the address, else the current term, else the whole year).
+(async () => {
+  const terms = await loadTerms();
+  if (terms && terms.terms.length) {
+    const fromAddress = new URLSearchParams(window.location.search).get("term");
+    fillTermSelect(termFilter, terms.terms, fromAddress || terms.current_id || "all", { withAll: true, withNone: true });
+    termFilter.classList.remove("d-none");
+  }
+  loadActivities();
+})();

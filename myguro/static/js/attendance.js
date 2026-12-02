@@ -217,7 +217,31 @@ const monthBounds = () => {
 [exportFrom.value, exportTo.value] = monthBounds();
 updateExportLinks();
 
-exportFrom.addEventListener("input", updateExportLinks);
-exportTo.addEventListener("input", updateExportLinks);
+// The Days choice: this month, a whole term (its first to last day), or your own days (typing in From / To).
+const exportTerm = document.getElementById("export-term");
+let exportTerms = [];
+
+exportTerm.addEventListener("change", () => {
+  const term = exportTerms.find((item) => String(item.id) === exportTerm.value);
+  if (exportTerm.value === "month") [exportFrom.value, exportTo.value] = monthBounds();
+  else if (term) [exportFrom.value, exportTo.value] = [term.start_day, term.end_day];
+  updateExportLinks();
+});
+
+for (const box of [exportFrom, exportTo]) {
+  box.addEventListener("input", () => {
+    exportTerm.value = "custom";
+    updateExportLinks();
+  });
+}
+
+(async () => {
+  const terms = await loadTerms();
+  if (!terms || !terms.terms.length) return;
+  exportTerms = terms.terms;
+  exportTerm.replaceChildren(new Option(t("This month"), "month"),
+    ...exportTerms.map((term) => new Option(term.name, String(term.id))), new Option(t("Custom days"), "custom"));
+  document.getElementById("export-term-box").classList.remove("d-none");
+})();
 
 loadDay(todayText());

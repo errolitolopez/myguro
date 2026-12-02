@@ -284,8 +284,12 @@ def gradebook_cell_text(cell):
 
 
 def gradebook_lines(data, teacher, exported_at):
+    """The lines under the title: class, subject and teacher; the term (when one was chosen); the counts."""
+    term = data.get("term")
+    term_text = f"{term['name']} ({term['start_day']} to {term['end_day']})" if term and term["id"] else (
+        term["name"] if term else "Whole year")
     return [
-        " · ".join(filter(None, [data["class"]["name"], data["class"]["subject"], f"Teacher: {teacher}"])),
+        " · ".join(filter(None, [data["class"]["name"], data["class"]["subject"], f"Teacher: {teacher}", term_text])),
         f"{len(data['students'])} students · {len(data['activities'])} activities · Exported: {exported_at}",
     ]
 

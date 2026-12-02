@@ -2,12 +2,14 @@ from myguro.config import school_today
 from myguro.domain import shuffle
 from myguro.domain.grading import clean_student_answer, question_for_student
 from myguro.domain.record import build_record
+from myguro.domain.terms import in_term
 from myguro.domain.work import can_try_again, is_late
 from myguro.errors import NotFoundError, ValidationError
 from myguro.services.attempts import grade_attempt
 from myguro.services.base import Service
 from myguro.services.presenters import class_title
 from myguro.services.settings import SettingsService
+from myguro.services.terms import TermService
 
 
 class StudentWorkService(Service):
@@ -55,6 +57,7 @@ class StudentWorkService(Service):
                 "teacher": row["teacher"],
                 "teacher_id": row["teacher_id"],
                 "due_date": row["due_date"],
+                "term_id": row["term_id"],  # the term it counts in (None = no term), for the term filter
                 # Overdue only when nothing was ever submitted
                 "overdue": bool(row["due_date"] and row["last_id"] is None and today > row["due_date"]),
                 "status": status,
@@ -82,10 +85,13 @@ class StudentWorkService(Service):
             })
         return result
 
-    def record(self):
+    def record(self, term="all"):
         """The student's own record: scores by teacher and subject, with averages, for the school year
-        being looked at. Only released scores are in it (list() leaves the others out)."""
-        return build_record(self.list())
+        being looked at. Only released scores are in it (list() leaves the others out). term: "all" (the whole
+        year), "none" or a term id of that year: only the activities given in that term, and their averages."""
+        term_filter, term_info = TermService(self.db, self.user).filter_for(term, self.year_id())
+        return {**build_record([item for item in self.list() if in_term(item["term_id"], term_filter)]),
+                "term": term_info}
 
     def shuffling(self, assignment, attempt):
         """(seed, shuffle questions, shuffle choices) for this student's attempt: the choices of the teacher who

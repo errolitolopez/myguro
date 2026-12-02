@@ -1,6 +1,11 @@
 """Taglish for the teacher pages (see tl.py for the rules)."""
 
 TEACHER = {
+    # --- Terms: Activities list filter, attendance export ---
+    "No activity given in this term.": "Walang activity na ibinigay sa term na ito.",
+    "Days": "Mga araw",
+    "This month": "Ngayong buwan",
+    "Custom days": "Sariling mga araw",
     # --- Activities list and the Word import window ---
     "Cancel": "Cancel",
     "Create and edit": "Gumawa at i-edit",

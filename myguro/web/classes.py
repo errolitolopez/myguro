@@ -9,6 +9,7 @@ from myguro.config import SCHOOL_TIMEZONE, school_now_text
 from myguro.database import get_db
 from myguro.exports import (attendance_pdf_bytes, attendance_xlsx_bytes, gradebook_pdf_bytes,
                             gradebook_xlsx_bytes, range_text)
+from myguro.errors import ValidationError
 from myguro.services import AttendanceService, ClassService, GradebookService
 from myguro.services.presenters import class_title
 from myguro.web.security import current_user, json_body, role_required_api, role_required_page
@@ -60,11 +61,17 @@ def gradebook_export(class_id, kind):
     """Download the class gradebook as Excel (.xlsx) or PDF."""
     if kind not in GRADEBOOK_EXPORTS or not service().exists(class_id):
         return redirect(url_for("classes.list_page"))
-    data = GradebookService(get_db(), current_user()).gradebook(class_id)
+    try:
+        data = GradebookService(get_db(), current_user()).gradebook(class_id, request.args.get("term", "all"))
+    except ValidationError:  # a term of another year, or a made-up one: the page shows the choices again
+        return redirect(url_for("classes.gradebook_page", class_id=class_id))
     make, mimetype = GRADEBOOK_EXPORTS[kind]
     content = make(data, current_user()["name"], school_now_text(), SCHOOL_TIMEZONE)
     # Characters files can't have become "-": "Gradebook - Grade 9 - Rizal - Science"
-    name = re.sub(r'\s*[\\/:*?"<>|]+\s*', " - ", f"Gradebook - {class_title(data['class']['name'], data['class']['subject'])}")
+    title = class_title(data["class"]["name"], data["class"]["subject"])
+    if data["term"]:  # "Gradebook - Grade 9 - Rizal - Science - Term 2"
+        title += f" - {data['term']['name']}"
+    name = re.sub(r'\s*[\\/:*?"<>|]+\s*', " - ", f"Gradebook - {title}")
     name = " ".join(name.replace(" · ", " - ").split())
     return send_file(io.BytesIO(content), as_attachment=True, download_name=f"{name}.{kind}", mimetype=mimetype)
 
@@ -110,7 +117,8 @@ def api_save_attendance(class_id):
 @bp.get("/api/classes/<int:class_id>/gradebook")
 @role_required_api("teacher")
 def api_gradebook(class_id):
-    return jsonify(GradebookService(get_db(), current_user()).gradebook(class_id))
+    """?term= all (the default), none, or a term id: only the activities given in that term."""
+    return jsonify(GradebookService(get_db(), current_user()).gradebook(class_id, request.args.get("term", "all")))
 
 
 @bp.get("/api/classes")

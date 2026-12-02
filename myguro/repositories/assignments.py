@@ -45,12 +45,16 @@ class AssignmentRepository(Repository):
         return [row["student_id"] for row in self.all(
             "SELECT student_id FROM assignment_students WHERE assignment_id = ?", (assignment_id,))]
 
-    def create(self, activity_id, class_id, everyone, due_date, year_id):
+    def create(self, activity_id, class_id, everyone, due_date, year_id, term_id=None):
         return self.execute(
-            "INSERT INTO assignments (everyone, due_date, activity_id, class_id, school_year_id) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (int(everyone), due_date, activity_id, class_id, year_id),
+            "INSERT INTO assignments (everyone, due_date, activity_id, class_id, school_year_id, term_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (int(everyone), due_date, activity_id, class_id, year_id, term_id),
         ).lastrowid
+
+    def set_term(self, assignment_id, term_id):
+        """Move the assignment to another term (None = no term)."""
+        self.execute("UPDATE assignments SET term_id = ? WHERE id = ?", (term_id, assignment_id))
 
     def update(self, assignment_id, everyone, due_date):
         self.execute("UPDATE assignments SET everyone = ?, due_date = ? WHERE id = ?",
@@ -173,7 +177,7 @@ class AssignmentRepository(Repository):
         latest submitted attempt (last: the one that counts)."""
         return self.all(
             f"""
-            SELECT asg.id, asg.due_date, asg.scores_released, asg.status AS assignment_status, asg.reopened_at, a.title, a.subject, a.id AS activity_id, a.max_attempts,
+            SELECT asg.id, asg.due_date, asg.term_id, asg.scores_released, asg.status AS assignment_status, asg.reopened_at, a.title, a.subject, a.id AS activity_id, a.max_attempts,
                    COALESCE(c.name, '{DIRECT_CLASS_NAME}') AS class_name, COALESCE(c.subject, '') AS class_subject,
                    t.name AS teacher, t.id AS teacher_id,
                    sub.id AS submission_id, sub.submitted_at, sub.attempt, sub.paper,

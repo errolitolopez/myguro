@@ -45,7 +45,7 @@ class ActivityService(Service):
         """One place a sheet is given: its name, status and how many of its students submitted (by_close: how
         many of those the close submitted, so the teacher does not read them as handed in)."""
         submitted, by_close, students = self.assignments.progress(given)
-        return {"assignment_id": given["id"], "status": given["status"],
+        return {"assignment_id": given["id"], "status": given["status"], "term_id": given["term_id"],
                 "name": given["class_name"] or "Individual students",
                 "submitted": submitted, "by_close": by_close, "students": students}
 
