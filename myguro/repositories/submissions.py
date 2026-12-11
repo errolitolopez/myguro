@@ -182,6 +182,7 @@ class SubmissionRepository(Repository):
                      (score, int(late), note, submission_id))
 
     def delete(self, submission_id):
+        self.execute("DELETE FROM game_answers WHERE submission_id = ?", (submission_id,))
         self.execute("DELETE FROM submission_answers WHERE submission_id = ?", (submission_id,))
         self.execute("DELETE FROM submissions WHERE id = ?", (submission_id,))
 

@@ -122,6 +122,7 @@ class ResultsService(Service):
                 "reopened": assignment["status"] == "open" and bool(assignment["reopened_at"]),
                 "everyone": bool(assignment["everyone"]),
                 "max_attempts": assignment["max_attempts"],
+                "game_seconds": assignment["game_seconds"],  # played as a game (it has a leaderboard), else None
                 "total_points": self.activities.total_points(activity_id),
             },
             "sections": sections,
@@ -392,7 +393,8 @@ class ResultsService(Service):
         if not last["submitted_at"]:
             raise ValidationError("The student is already answering (not submitted yet).")
         new_id = self.submissions.create_attempt(assignment_id, student_id, last["attempt"] + 1)
-        self.submissions.copy_answers(last["id"], new_id)
+        if not assignment["game_seconds"]:  # a game is played again from the start
+            self.submissions.copy_answers(last["id"], new_id)
         self.log_checking("checking.retry_given", f"Gave {self.student_name(student_id)} another try "
                           f"(attempt {last['attempt'] + 1}).", assignment_id, student_id)
         self.commit()

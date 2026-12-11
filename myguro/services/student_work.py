@@ -35,8 +35,24 @@ class StudentWorkService(Service):
             raise ValidationError("This activity is closed. You can read it, but you can't change your answers.")
         return assignment
 
+    def require_sheet(self, assignment_id):
+        """Like require_answerable(), for answering on the sheet: a game is answered only on its game page, where
+        the server keeps the timer (services/games.py)."""
+        assignment = self.require_answerable(assignment_id)
+        if assignment["game_seconds"]:
+            raise ValidationError("This activity is a game. Play it from My activities.")
+        return assignment
+
     def exists(self, assignment_id):
         return self.assignments.get_for_student(assignment_id, self.user["id"]) is not None
+
+    def is_game_to_play(self, assignment_id):
+        """True for an open game this student has not finished: it opens on its game page, not on the sheet."""
+        assignment = self.assignments.get_for_student(assignment_id, self.user["id"])
+        if assignment is None or not assignment["game_seconds"] or assignment["status"] != "open":
+            return False
+        submission = self.submissions.latest(assignment_id, self.user["id"])
+        return not (submission and submission["submitted_at"])
 
     def list(self):
         """Everything given to the student, with how far they are: for My activities."""
@@ -66,6 +82,7 @@ class StudentWorkService(Service):
                 "answered": row["answered_count"] if row["submission_id"] and not row["submitted_at"] else 0,
                 "attempt": row["attempt"] or 0,
                 "max_attempts": row["max_attempts"],
+                "game_seconds": row["game_seconds"],  # a game (opened on its game page), else None
                 "closed": row["assignment_status"] == "closed",
                 # Re-opened after a close: whatever is submitted now is marked late.
                 "reopened": row["assignment_status"] == "open" and bool(row["reopened_at"]),
@@ -151,6 +168,7 @@ class StudentWorkService(Service):
             "done_sections": [section_id for section_id in part_ids if section_id in done],
             "attempt": submission["attempt"] if submission else 1,
             "max_attempts": assignment["max_attempts"],
+            "game_seconds": assignment["game_seconds"],  # a game: answered on its game page, not here
             # A closed activity is final: it can be read again, not answered or tried again.
             "closed": assignment["status"] == "closed",
             # Re-opened after a close: whatever is submitted now is marked late.
@@ -207,7 +225,7 @@ class StudentWorkService(Service):
 
     def save(self, assignment_id, posted):
         """Save answers while working (called automatically as the student types)."""
-        assignment = self.require_answerable(assignment_id)
+        assignment = self.require_sheet(assignment_id)
         submission = self.current_attempt(assignment_id)
         _, questions, locked, _ = self.attempt_sheet(assignment, submission)
         self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions),
@@ -217,7 +235,7 @@ class StudentWorkService(Service):
     def mark_part_done(self, assignment_id, section_id, posted):
         """Save the last answers of a part (an activity section), then mark it as done: the answer page moves on to
         the next part, and this one can be read again but not changed until the next try. Not logged, like saving."""
-        assignment = self.require_answerable(assignment_id)
+        assignment = self.require_sheet(assignment_id)
         submission = self.current_attempt(assignment_id)
         sections, questions, locked, done = self.attempt_sheet(assignment, submission)
         part_ids = [section["id"] for section in sections if section["kind"] == "activity"]
@@ -234,23 +252,27 @@ class StudentWorkService(Service):
     def submit(self, assignment_id, posted):
         """Save the last answers, check them, and submit. Late when after the due date, or after the teacher
         re-opened the activity."""
-        assignment = self.require_answerable(assignment_id)
+        assignment = self.require_sheet(assignment_id)
         submission = self.current_attempt(assignment_id)
         _, questions, locked, _ = self.attempt_sheet(assignment, submission)
         self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions),
                           locked)
-
-        grade_attempt(self, assignment_id, submission, questions, self.user["id"])
-        self.submissions.mark_submitted(submission["id"], is_late(assignment["due_date"], school_today(),
-                                                                  reopened=bool(assignment["reopened_at"])))
-        self.log("student.submitted", "students", f"Submitted {assignment['title']} ({assignment['class_name']}), "
-                 f"attempt {submission['attempt']}.", ("assignment", assignment_id, assignment["title"]))
+        self.hand_in(assignment, submission, questions)
         self.commit()
         return self.detail(assignment_id)
 
+    def hand_in(self, assignment, submission, questions):
+        """Check the attempt's saved answers and mark it submitted (late after the due date or a re-open), with its
+        log entry. Does not commit. Also the end of a game (services/games.py)."""
+        grade_attempt(self, assignment["id"], submission, questions, self.user["id"])
+        self.submissions.mark_submitted(submission["id"], is_late(assignment["due_date"], school_today(),
+                                                                  reopened=bool(assignment["reopened_at"])))
+        self.log("student.submitted", "students", f"Submitted {assignment['title']} ({assignment['class_name']}), "
+                 f"attempt {submission['attempt']}.", ("assignment", assignment["id"], assignment["title"]))
+
     def retry(self, assignment_id):
         """Start the next attempt, if the activity allows more. It starts with the answers of the
-        last attempt so the student only changes what they want."""
+        last attempt so the student only changes what they want (a game starts empty: it is played again)."""
         assignment = self.require_answerable(assignment_id)
         submission = self.submissions.latest(assignment_id, self.user["id"])
         if submission is None or not submission["submitted_at"]:
@@ -260,7 +282,8 @@ class StudentWorkService(Service):
         if not can_try_again(submission, assignment["max_attempts"]):
             raise ValidationError("You have used all your tries for this activity.")
         new_id = self.submissions.create_attempt(assignment_id, self.user["id"], submission["attempt"] + 1)
-        self.submissions.copy_answers(submission["id"], new_id)
+        if not assignment["game_seconds"]:
+            self.submissions.copy_answers(submission["id"], new_id)
         self.log("student.retry", "students", f"Started another try of {assignment['title']} "
                  f"({assignment['class_name']}).", ("assignment", assignment_id, assignment["title"]))
         self.commit()

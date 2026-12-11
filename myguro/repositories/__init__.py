@@ -9,6 +9,7 @@ from myguro.repositories.chat import ChatRepository
 from myguro.repositories.devices import DeviceRepository
 from myguro.repositories.classes import ClassRepository
 from myguro.repositories.feedback import FeedbackRepository
+from myguro.repositories.games import GameRepository
 from myguro.repositories.holidays import HolidayRepository
 from myguro.repositories.notifications import NotificationRepository
 from myguro.repositories.school_events import SchoolEventRepository
@@ -22,5 +23,5 @@ from myguro.repositories.terms import TermRepository
 from myguro.repositories.time_clock import TimeClockRepository
 from myguro.repositories.users import UserRepository
 
-__all__ = ["ActivityRepository", "AiCheckRepository", "AssignmentRepository", "AttendanceRepository", "ChatRepository", "ClassRepository", "DeviceRepository", "FeedbackRepository", "HolidayRepository", "LogRepository", "NotificationRepository", "RecoveryRepository", "ScheduleRepository", "SchoolEventRepository", "SchoolYearRepository",
+__all__ = ["ActivityRepository", "AiCheckRepository", "AssignmentRepository", "AttendanceRepository", "ChatRepository", "ClassRepository", "DeviceRepository", "FeedbackRepository", "GameRepository", "HolidayRepository", "LogRepository", "NotificationRepository", "RecoveryRepository", "ScheduleRepository", "SchoolEventRepository", "SchoolYearRepository",
            "SettingsRepository", "SubmissionRepository", "TermRepository", "TimeClockRepository", "UserRepository"]

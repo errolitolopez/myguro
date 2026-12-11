@@ -109,6 +109,8 @@ class AssignmentRepository(Repository):
 
     def delete(self, assignment_id):
         """Delete the assignment with any unsubmitted work saved on it."""
+        self.execute("DELETE FROM game_answers WHERE submission_id IN "
+                     "(SELECT id FROM submissions WHERE assignment_id = ?)", (assignment_id,))
         self.execute("DELETE FROM submission_answers WHERE submission_id IN "
                      "(SELECT id FROM submissions WHERE assignment_id = ?)", (assignment_id,))
         self.execute("DELETE FROM submissions WHERE assignment_id = ?", (assignment_id,))
@@ -146,7 +148,7 @@ class AssignmentRepository(Repository):
         """An assignment of the teacher's sheet, with the sheet and class details."""
         return self.one(
             f"""
-            SELECT asg.*, a.title, a.subject, a.max_attempts,
+            SELECT asg.*, a.title, a.subject, a.max_attempts, a.game_seconds,
                    COALESCE(c.name, '{DIRECT_CLASS_NAME}') AS class_name, COALESCE(c.subject, '') AS class_subject
             FROM assignments asg
             JOIN activities a ON a.id = asg.activity_id
@@ -160,7 +162,7 @@ class AssignmentRepository(Repository):
         """The assignment with its sheet, class and teacher, if the student was given it."""
         return self.one(
             f"""
-            SELECT asg.*, a.title, a.subject, a.teacher_id, a.max_attempts,
+            SELECT asg.*, a.title, a.subject, a.teacher_id, a.max_attempts, a.game_seconds,
                    COALESCE(c.name, '{DIRECT_CLASS_NAME}') AS class_name, COALESCE(c.subject, '') AS class_subject,
                    t.name AS teacher
             FROM assignments asg
@@ -177,7 +179,7 @@ class AssignmentRepository(Repository):
         latest submitted attempt (last: the one that counts)."""
         return self.all(
             f"""
-            SELECT asg.id, asg.due_date, asg.term_id, asg.scores_released, asg.status AS assignment_status, asg.reopened_at, a.title, a.subject, a.id AS activity_id, a.max_attempts,
+            SELECT asg.id, asg.due_date, asg.term_id, asg.scores_released, asg.status AS assignment_status, asg.reopened_at, a.title, a.subject, a.id AS activity_id, a.max_attempts, a.game_seconds,
                    COALESCE(c.name, '{DIRECT_CLASS_NAME}') AS class_name, COALESCE(c.subject, '') AS class_subject,
                    t.name AS teacher, t.id AS teacher_id,
                    sub.id AS submission_id, sub.submitted_at, sub.attempt, sub.paper,

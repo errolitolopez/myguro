@@ -31,6 +31,8 @@ def record_page():
 def answer_page(assignment_id):
     if not service().exists(assignment_id):
         return redirect(url_for("student.activities_page"))
+    if service().is_game_to_play(assignment_id):  # a game is played on its own page (a finished one is read here)
+        return redirect(url_for("games.play_page", assignment_id=assignment_id))
     return render_template("answer.html", user=current_user(), assignment_id=assignment_id)
 
 

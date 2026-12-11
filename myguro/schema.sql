@@ -84,6 +84,9 @@ CREATE TABLE IF NOT EXISTS activities (
     title TEXT NOT NULL,
     subject TEXT NOT NULL DEFAULT '',
     max_attempts INTEGER DEFAULT 1,  -- how many times a student may submit; NULL = unlimited
+    -- Game mode: students play it one question at a time with this many seconds for each, for points and a
+    -- leaderboard. NULL = an ordinary sheet. A game has no short answers (nobody could score them in time).
+    game_seconds INTEGER,
     -- Set when the teacher deletes a sheet that was given to students: it is hidden from the teacher's
     -- list and from students, with its assignments and answers kept, so it can be restored.
     deleted_at TEXT,
@@ -209,6 +212,21 @@ CREATE TABLE IF NOT EXISTS submission_answers (
     is_correct INTEGER,
     points INTEGER,
     feedback TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (submission_id, question_id)
+);
+
+-- Game mode: when each question of an attempt was shown and answered. The server keeps the clock (shown_at and
+-- answered_at are Unix seconds, with fractions), so a student can't stop the timer by reloading the page.
+-- points are game points (speed and streak), only for the leaderboard: the score that counts is in
+-- submission_answers like any sheet. correct = 1 when the answer was fully right; streak = right answers in a row.
+CREATE TABLE IF NOT EXISTS game_answers (
+    submission_id INTEGER NOT NULL REFERENCES submissions (id),
+    question_id INTEGER NOT NULL REFERENCES questions (id),
+    shown_at REAL NOT NULL,
+    answered_at REAL,
+    correct INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (submission_id, question_id)
 );
 

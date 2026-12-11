@@ -169,6 +169,8 @@ def add_missing_columns(db):
         db.execute("ALTER TABLE activities ADD COLUMN max_attempts INTEGER DEFAULT 1")
     if "deleted_at" not in activity_columns:
         db.execute("ALTER TABLE activities ADD COLUMN deleted_at TEXT")
+    if "game_seconds" not in activity_columns:
+        db.execute("ALTER TABLE activities ADD COLUMN game_seconds INTEGER")  # NULL: every older sheet is not a game
     assignment_columns = [row["name"] for row in db.execute("PRAGMA table_info(assignments)")]
     if "scores_released" not in assignment_columns:
         db.execute("ALTER TABLE assignments ADD COLUMN scores_released INTEGER NOT NULL DEFAULT 0")

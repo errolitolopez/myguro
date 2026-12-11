@@ -59,8 +59,8 @@ class ActivityRepository(Repository):
         """A new draft with the same settings, sections and questions as the source sheet
         (no assignments, no student answers). Returns the new sheet's id."""
         new_id = self.execute(
-            "INSERT INTO activities (teacher_id, title, subject, max_attempts) "
-            "SELECT teacher_id, ?, subject, max_attempts FROM activities WHERE id = ?",
+            "INSERT INTO activities (teacher_id, title, subject, max_attempts, game_seconds) "
+            "SELECT teacher_id, ?, subject, max_attempts, game_seconds FROM activities WHERE id = ?",
             (title, source_id)).lastrowid
         section_ids = {}
         for row in self.all("SELECT * FROM activity_sections WHERE activity_id = ? ORDER BY position", (source_id,)):
@@ -83,6 +83,19 @@ class ActivityRepository(Repository):
 
     def set_max_attempts(self, activity_id, max_attempts):
         self.execute("UPDATE activities SET max_attempts = ? WHERE id = ?", (max_attempts, activity_id))
+
+    def set_game_seconds(self, activity_id, game_seconds):
+        """Make the sheet a game with this many seconds per question, or (None) an ordinary sheet again."""
+        self.execute("UPDATE activities SET game_seconds = ? WHERE id = ?", (game_seconds, activity_id))
+
+    def has_attempts(self, activity_id):
+        """True once any student started this sheet (saved an answer or played a question), in any class."""
+        return self.one("SELECT 1 FROM submissions WHERE assignment_id IN "
+                        "(SELECT id FROM assignments WHERE activity_id = ?) LIMIT 1", (activity_id,)) is not None
+
+    def has_short_answers(self, activity_id):
+        return self.one("SELECT 1 FROM questions WHERE activity_id = ? AND type = 'short_answer' LIMIT 1",
+                        (activity_id,)) is not None
 
     def archive(self, activity_id):
         """Hide a sheet from the teacher and the students, keeping every assignment and answer."""
@@ -161,6 +174,7 @@ class ActivityRepository(Repository):
         for question_id in old_questions - kept_questions:
             # Answers students saved (not submitted yet) to a deleted question go with it.
             self.execute("DELETE FROM submission_answers WHERE question_id = ?", (question_id,))
+            self.execute("DELETE FROM game_answers WHERE question_id = ?", (question_id,))
             self.execute("DELETE FROM questions WHERE id = ?", (question_id,))
         for section_id in old_sections - kept_sections:
             self.execute("DELETE FROM activity_sections WHERE id = ?", (section_id,))

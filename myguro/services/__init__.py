@@ -12,6 +12,7 @@ from myguro.services.chat import ChatService
 from myguro.services.classes import ClassService
 from myguro.services.dashboard import DashboardService
 from myguro.services.feedback import FeedbackService
+from myguro.services.games import GameService
 from myguro.services.gradebook import GradebookService
 from myguro.services.holidays import HolidayService
 from myguro.services.school_events import SchoolEventService
@@ -28,4 +29,4 @@ from myguro.services.terms import TermService
 from myguro.services.time_clock import TimeClockService
 
 __all__ = ["AccountService", "ActivityService", "AiCheckService", "AssignmentService", "AttendanceService", "AuthService", "BackupService", "ChatService", "ClassService",
-           "DashboardService", "FeedbackService", "GradebookService", "HolidayService", "LoginThrottle", "LogService", "NotificationService", "RecoveryService", "ResultsService", "ScheduleService", "SchoolEventService", "SchoolYearService", "SettingsService", "StudentRecordService", "StudentWorkService", "TermService", "TimeClockService"]
+           "DashboardService", "FeedbackService", "GameService", "GradebookService", "HolidayService", "LoginThrottle", "LogService", "NotificationService", "RecoveryService", "ResultsService", "ScheduleService", "SchoolEventService", "SchoolYearService", "SettingsService", "StudentRecordService", "StudentWorkService", "TermService", "TimeClockService"]

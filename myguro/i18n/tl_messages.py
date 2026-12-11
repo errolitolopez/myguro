@@ -247,6 +247,14 @@ MESSAGES = {
     "Something went wrong": "May nangyaring mali",
     "Please try again in a moment. If it keeps happening, tell your admin.": "Subukan ulit pagkalipas ng sandali. Kung patuloy itong nangyayari, sabihin sa admin mo.",
     "Something went wrong. Please try again.": "May nangyaring mali. Subukan ulit.",
+    # --- Game mode ---
+    "Choose how many seconds each question has.": "Piliin kung ilang segundo ang bawat tanong.",
+    "Students already started this activity, so it can't be changed to or from a game.":
+        "May mga estudyanteng nagsimula na sa activity na ito, kaya hindi na ito mapapalitan papunta o mula sa game.",
+    "A game can't have short answer questions. Remove them, or play it as a sheet.":
+        "Hindi puwedeng may short answer na tanong ang game. Alisin ang mga ito, o laruin ito bilang sheet.",
+    "This activity is a game. Play it from My activities.": "Game ang activity na ito. Laruin ito mula sa My activities.",
+    "This question is no longer on your screen.": "Wala na sa screen mo ang tanong na ito.",
     # --- Maintenance mode ---
     "MyGuro is down for maintenance. Please try again in a little while.":
         "Naka-maintenance ang MyGuro ngayon. Subukan ulit pagkalipas ng ilang sandali.",

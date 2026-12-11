@@ -1,4 +1,5 @@
 from myguro.domain.docx_import import sections_from_lines
+from myguro.domain.game import clean_game_seconds
 from myguro.domain.sheets import MAX_TITLE_LENGTH, clean_max_attempts, clean_sections, clean_title_subject
 from myguro.errors import NotFoundError, ValidationError
 from myguro.services.base import Service
@@ -23,6 +24,7 @@ class ActivityService(Service):
             "title": row["title"],
             "subject": row["subject"],
             "max_attempts": row["max_attempts"],  # None = unlimited
+            "game_seconds": row["game_seconds"],  # seconds per question when it is played as a game, else None
             # True once a student submitted it: then it can't be edited
             "locked": self.activities.has_submissions(row["id"]),
             "deleted_at": row["deleted_at"],  # set while the sheet is deleted (archived)
@@ -106,12 +108,15 @@ class ActivityService(Service):
 
     def save(self, activity_id, data):
         """Save the title, subject, and the sections with their questions, in the posted order."""
-        self.require(activity_id)
+        row = self.require(activity_id)
         title, subject = clean_title_subject(data)
         sections = clean_sections(data.get("sections", []))
         if self.activities.has_submissions(activity_id):
             raise ValidationError("A student already submitted this activity, so it can't be changed "
                                   "anymore (their scores must stay fair).")
+        if row["game_seconds"] and any(question.type == "short_answer"
+                                       for section in sections for question in section.questions):
+            raise ValidationError("A game can't have short answer questions. Remove them, or play it as a sheet.")
         self.activities.update_title(activity_id, title, subject)
         self.activities.save_sections(activity_id, sections)
         self.log_activity("activity.saved", f"Saved the activity {title}.", self.require(activity_id))
@@ -157,16 +162,29 @@ class ActivityService(Service):
 
     def update_settings(self, activity_id, data):
         """Settings that may change anytime, even after students submitted: max_attempts
-        (1 to 10, or None = unlimited), and title with subject (they don't affect any score)."""
+        (1 to 10, or None = unlimited), and title with subject (they don't affect any score). game_seconds (play it
+        as a game, or None) only until a student starts it, and never with short answers."""
         before = self.require(activity_id)
         if "max_attempts" in data:
             self.activities.set_max_attempts(activity_id, clean_max_attempts(data.get("max_attempts")))
+        if "game_seconds" in data:
+            game_seconds = clean_game_seconds(data.get("game_seconds"))
+            if game_seconds != before["game_seconds"]:
+                if self.activities.has_attempts(activity_id):
+                    raise ValidationError("Students already started this activity, so it can't be changed "
+                                          "to or from a game.")
+                if game_seconds and self.activities.has_short_answers(activity_id):
+                    raise ValidationError("A game can't have short answer questions. Remove them, or play it as a sheet.")
+                self.activities.set_game_seconds(activity_id, game_seconds)
         if "title" in data or "subject" in data:
             self.activities.update_title(activity_id, *clean_title_subject(data))
         row = self.require(activity_id)
         if row["max_attempts"] != before["max_attempts"]:
             allowed = row["max_attempts"] or "unlimited"
             self.log_activity("activity.attempts_changed", f"Changed submissions allowed of {row['title']} to {allowed}.", row)
+        if row["game_seconds"] != before["game_seconds"]:
+            self.log_activity("activity.game_changed", f"Made {row['title']} a game, {row['game_seconds']} seconds "
+                              "per question." if row["game_seconds"] else f"Made {row['title']} an ordinary sheet.", row)
         if (row["title"], row["subject"]) != (before["title"], before["subject"]):
             self.log_activity("activity.saved", f"Renamed the activity {before['title']} to {row['title']}.", row)
         self.commit()
