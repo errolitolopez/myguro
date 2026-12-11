@@ -39,6 +39,7 @@ TRANSLATED_FILES = [
     "myguro/templates/activity_editor.html", "myguro/static/js/activity-editor.js",
     # Assign window, checking one student
     "myguro/static/js/assign.js", "myguro/static/js/check.js", "myguro/templates/check.html",
+    "myguro/templates/check_questions.html", "myguro/static/js/check-questions.js",
     # Classes, results, gradebook, attendance
     "myguro/templates/classes.html", "myguro/templates/_class_modal.html", "myguro/static/js/classes.js",
     "myguro/templates/class.html", "myguro/static/js/class.js", "myguro/templates/results.html",

@@ -510,6 +510,31 @@ TEACHER = {
     "{count} not started": "{count} hindi pa nagsisimula",
     "Updated {time}": "Na-update {time}",
     "Could not load the leaderboard.": "Hindi ma-load ang leaderboard.",
+    # --- Check by question (one question for the whole class) ---
+    "Check by question": "I-check bawat tanong",
+    "Answers": "Mga sagot",
+    "Nothing to look at for this question.": "Walang kailangang tingnan sa tanong na ito.",
+    "Show answers already scored": "Ipakita pati ang mga may score na",
+    "This activity has no short answer, identification or fill in the blank questions to check.":
+        "Walang short answer, identification o fill in the blank na tanong na iche-check sa activity na ito.",
+    "1 student": "1 estudyante",
+    "{count} students": "{count} na estudyante",
+    "{count} to look at": "{count} na titingnan",
+    "done": "tapos na",
+    "mixed": "iba-iba",
+    "to check": "iche-check",
+    "Close to the key": "Malapit sa sagot",
+    "Full points": "Buong points",
+    "Not saved yet: {count}": "Hindi pa naka-save: {count}",
+    "Saved: {count}": "Na-save: {count}",
+    "Save your scores first.": "I-save muna ang mga score.",
+    "Points for {answer}": "Points para sa {answer}",
+    "Points for {name}": "Points para kay {name}",
+    "Remark for {name}": "Remark para kay {name}",
+    "Answers that did not get full points, the same answers together. Points typed for a group go to every student in it.":
+        "Mga sagot na hindi nakakuha ng buong points, magkakasama ang magkaparehong sagot. Ang points na ilalagay sa isang grupo ay mapupunta sa lahat ng estudyante dito.",
+    "Type the points for each answer, then press Save scores. Answers not scored yet come first.":
+        "Ilagay ang points ng bawat sagot, tapos pindutin ang Save scores. Nauuna ang mga wala pang score.",
     # --- Page titles ---
     "Check answers": "Tingnan ang mga sagot",
     "Edit activity": "I-edit ang activity",

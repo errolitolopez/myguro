@@ -67,6 +67,24 @@ class SubmissionRepository(Repository):
         return {row["question_id"]: row for row in self.all(
             "SELECT * FROM submission_answers WHERE submission_id = ?", (submission_id,))}
 
+    def counted_answers(self, assignment_id, question_id=None):
+        """The answers of the attempt that counts (each student's latest submitted one) of an assignment, one row per
+        answer with submission_id, student_id, question_id, answer (parsed), points and feedback; only one question's
+        when question_id is given. Paper scores have no answers, so they are left out."""
+        rows = self.all(
+            """
+            SELECT sub.id AS submission_id, sub.student_id, sa.question_id, sa.answer, sa.points, sa.feedback
+            FROM submissions sub JOIN submission_answers sa ON sa.submission_id = sub.id
+            WHERE sub.assignment_id = :assignment AND sub.submitted_at IS NOT NULL AND sub.paper = 0
+              AND (:question IS NULL OR sa.question_id = :question)
+              AND sub.attempt = (SELECT MAX(attempt) FROM submissions
+                                 WHERE assignment_id = sub.assignment_id AND student_id = sub.student_id
+                                   AND submitted_at IS NOT NULL)
+            """,
+            {"assignment": assignment_id, "question": question_id},
+        )
+        return [{**dict(row), "answer": json.loads(row["answer"])} for row in rows]
+
     def scored_answers(self, submission_id):
         """{question id: (answer, points)} for answers that have points."""
         return {row["question_id"]: (json.loads(row["answer"]), row["points"]) for row in self.all(

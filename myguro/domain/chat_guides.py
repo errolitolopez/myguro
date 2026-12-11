@@ -52,6 +52,16 @@ TEACHER_GUIDES = {
          "Score short answers, or change the points of any question, then tap Save scores.",
          "Student did it on paper? Tap Enter paper score. Needs another try? Tap Give another try.",
          "Back on the results page, tap Release scores so students can see their scores."]),
+    "how-check-by-question": (
+        "Check one question for the whole class", "How to check faster: one question for every student at once, "
+        "accept a spelling or another answer for everyone who wrote it, score all short answers of a question.", "classes",
+        ["Open Classes, open the class, then open the activity to see its results.",
+         "Tap Check by question, then pick a question.",
+         "Identification and fill in the blank: answers that did not get full points are grouped, the same answers "
+         "together; Close to the key marks a spelling slip. Type the points for a group (or tap Full points) to give "
+         "them to every student in it.",
+         "Short answer: type the points and a remark for each student.",
+         "Tap Save scores. Checking one student at a time still works the same."]),
     "how-exclude-student": (
         "Excuse an absent student from an activity", "How to exclude a student from one activity, for example when absent.", "classes",
         ["Open Classes, open the class, then open the activity to see its results.",

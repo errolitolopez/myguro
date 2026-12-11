@@ -26,6 +26,9 @@
       <!-- Only for a game: its leaderboard, to show on a projector -->
       <a id="leaderboard-link" class="btn btn-sm btn-outline-primary text-nowrap bi bi-trophy d-none"
          href="{{ url_for('games.leaderboard_page', assignment_id=assignment_id) }}"> {{ _("Leaderboard") }}</a>
+      <!-- One question for the whole class, the same answers grouped (faster than one student at a time) -->
+      <a class="btn btn-sm btn-outline-primary text-nowrap bi bi-list-check"
+         href="{{ url_for('results.check_questions_page', assignment_id=assignment_id) }}"> {{ _("Check by question") }}</a>
       <a class="btn btn-sm btn-outline-secondary text-nowrap bi bi-file-earmark-excel"
          href="{{ url_for('results.export', assignment_id=assignment_id, kind='xlsx') }}">{{ _("Export Excel") }}</a>
       <a class="btn btn-sm btn-outline-secondary text-nowrap bi bi-file-earmark-pdf"

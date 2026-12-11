@@ -8,7 +8,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, send_f
 from myguro.config import SCHOOL_TIMEZONE, school_now_text
 from myguro.database import get_db
 from myguro.exports import results_pdf_bytes, results_xlsx_bytes
-from myguro.services import AiCheckService, ResultsService
+from myguro.services import AiCheckService, CheckByQuestionService, ResultsService
 from myguro.web.security import current_user, json_body, role_required_api, role_required_page
 
 bp = Blueprint("results", __name__)
@@ -44,6 +44,15 @@ def check_page(assignment_id, student_id):
     if not service().exists(assignment_id):
         return redirect(url_for("activities.list_page"))
     return render_template("check.html", user=current_user(), assignment_id=assignment_id, student_id=student_id)
+
+
+@bp.get("/results/<int:assignment_id>/questions")
+@role_required_page("teacher")
+def check_questions_page(assignment_id):
+    """Checking one question for the whole class, with the same answers grouped."""
+    if not service().exists(assignment_id):
+        return redirect(url_for("activities.list_page"))
+    return render_template("check_questions.html", user=current_user(), assignment_id=assignment_id)
 
 
 @bp.get("/results/<int:assignment_id>/export.<kind>")
@@ -84,6 +93,31 @@ def api_student(assignment_id, student_id):
 def api_points(submission_id):
     body = json_body()
     return jsonify(detail=service().set_points(submission_id, body.get("points"), body.get("feedback")))
+
+
+def by_question():
+    return CheckByQuestionService(get_db(), current_user())
+
+
+@bp.get("/api/assignments/<int:assignment_id>/questions")
+@role_required_api("teacher")
+def api_questions(assignment_id):
+    """The questions that can need a look, each with how many answers to look at."""
+    return jsonify(by_question().questions(assignment_id))
+
+
+@bp.get("/api/assignments/<int:assignment_id>/questions/<int:question_id>/answers")
+@role_required_api("teacher")
+def api_question_answers(assignment_id, question_id):
+    """One question's answers for the whole class: short answers one row each, typed answers grouped."""
+    return jsonify(by_question().answers(assignment_id, question_id))
+
+
+@bp.put("/api/assignments/<int:assignment_id>/questions/<int:question_id>/points")
+@role_required_api("teacher")
+def api_question_points(assignment_id, question_id):
+    """Save one question's points for many students: {changes: [{submission_id, points, feedback}]}."""
+    return jsonify(by_question().save(assignment_id, question_id, json_body().get("changes")))
 
 
 @bp.post("/api/submissions/<int:submission_id>/questions/<int:question_id>/ai-check")
