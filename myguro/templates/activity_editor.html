@@ -42,6 +42,16 @@
         <span id="max-attempts-status" class="small text-body-secondary"></span>
       </div>
       <div class="form-text mt-1">{{ _("How many times a student may submit. Their latest submission counts.") }}</div>
+      <!-- Game mode: saved right away, like the submissions allowed -->
+      <div class="d-flex align-items-center flex-wrap gap-2 mt-3">
+        <label for="game-seconds" class="form-label mb-0 bi bi-controller"> {{ _("Play as") }}</label>
+        <select id="game-seconds" class="form-select form-select-sm w-auto">
+          <option value="">{{ _("Activity sheet") }}</option>
+          {% for seconds in game_seconds %}<option value="{{ seconds }}">{{ _("Game, {seconds} seconds per question", seconds=seconds) }}</option>{% endfor %}
+        </select>
+        <span id="game-seconds-status" class="small text-body-secondary"></span>
+      </div>
+      <div class="form-text mt-1">{{ _("A game shows one question at a time with a timer, right or wrong after each answer, and a leaderboard. Speed gives game points, but the score counts only right answers. No short answers. Can't be changed once a student starts.") }}</div>
       <!-- Big buttons side by side (stacked on a phone) -->
       <div class="d-flex flex-column flex-sm-row gap-2 mt-3 pt-3 border-top">
         <button id="assign-button" type="button" class="btn btn-lg flex-fill btn-primary text-nowrap bi bi-people">{{ _("Assign") }}</button>

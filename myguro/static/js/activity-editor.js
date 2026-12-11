@@ -711,6 +711,8 @@ function showActivity(activity) {
   subjectPick.sync();
   sections = activity.sections.map(fromServer);
   maxAttemptsSelect.value = activity.max_attempts === null ? "" : String(activity.max_attempts);
+  savedGameSeconds = activity.game_seconds === null ? "" : String(activity.game_seconds);
+  gameSecondsSelect.value = savedGameSeconds;
   render();
   if (activity.locked) lockEditor();
 }
@@ -733,6 +735,36 @@ maxAttemptsSelect.addEventListener("change", async () => {
     const data = await response.json();
     status.textContent = response.ok ? t("Saved") : data.error || t("Could not save.");
   } catch {
+    status.textContent = t("Cannot reach the server.");
+  }
+});
+
+// --- Play as a game (saved right away; refused once a student started, or with short answers) ---
+
+const gameSecondsSelect = document.getElementById("game-seconds");
+let savedGameSeconds = ""; // what the server has, to go back to when a change is refused
+gameSecondsSelect.addEventListener("change", async () => {
+  const status = document.getElementById("game-seconds-status");
+  status.textContent = t("Saving...");
+  try {
+    const response = await apiFetch(`/api/activities/${activityId}/settings`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        game_seconds: gameSecondsSelect.value === "" ? null : Number(gameSecondsSelect.value),
+      }),
+    });
+    if (!response) return;
+    const data = await response.json();
+    if (response.ok) {
+      savedGameSeconds = gameSecondsSelect.value;
+      status.textContent = t("Saved");
+    } else {
+      gameSecondsSelect.value = savedGameSeconds;
+      status.textContent = data.error || t("Could not save.");
+    }
+  } catch {
+    gameSecondsSelect.value = savedGameSeconds;
     status.textContent = t("Cannot reach the server.");
   }
 });

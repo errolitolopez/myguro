@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, redirect, render_template, request, send_f
 
 from myguro.database import get_db
 from myguro.domain.file_password import clean_file_password
+from myguro.domain.game import GAME_SECONDS
 from myguro.errors import ValidationError, say
 from myguro.exports import sheet_pdf_bytes
 from myguro.docx_files import protect_docx, read_docx_lines, sheet_docx_bytes, sheet_template_docx_bytes
@@ -85,7 +86,8 @@ def import_template_docx():
 def editor_page(activity_id):
     if not service().exists(activity_id):
         return redirect(url_for("activities.list_page"))
-    return render_template("activity_editor.html", user=current_user(), activity_id=activity_id)
+    return render_template("activity_editor.html", user=current_user(), activity_id=activity_id,
+                           game_seconds=GAME_SECONDS)
 
 
 @bp.get("/api/activities")
