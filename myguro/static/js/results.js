@@ -151,6 +151,7 @@ function render() {
   back.href = assignment.class_id === null ? "/activities" : `/classes/${assignment.class_id}`;
   back.textContent = assignment.class_id === null ? t("‹ Activities") : `‹ ${assignment.class_name}`;
   document.getElementById("edit-link").href = `/activities/${assignment.activity_id}`;
+  document.getElementById("leaderboard-link").classList.toggle("d-none", !assignment.game_seconds);
 
   // Not started / Open / Closed: students answer only while it is open for this class or group.
   const action = STATUS_ACTIONS[assignment.status];

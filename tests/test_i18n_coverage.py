@@ -24,6 +24,9 @@ TRANSLATED_FILES = [
     "myguro/templates/my_record.html", "myguro/static/js/my-record.js",
     # The answer page
     "myguro/templates/answer.html", "myguro/static/js/answer.js",
+    # Game mode: the student's game page and the teacher's leaderboard
+    "myguro/templates/play.html", "myguro/static/js/play.js",
+    "myguro/templates/leaderboard.html", "myguro/static/js/leaderboard.js",
     # Feedback and Display
     "myguro/templates/feedback.html", "myguro/static/js/feedback.js",
     "myguro/templates/_reading_settings.html",

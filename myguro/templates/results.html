@@ -23,6 +23,9 @@
     <div class="d-flex flex-wrap justify-content-end gap-2">
       <button id="open-button" type="button" class="btn btn-sm btn-success text-nowrap bi bi-door-open">{{ _("Open") }}</button>
       <button id="release-button" type="button" class="btn btn-sm btn-primary text-nowrap bi bi-unlock">{{ _("Release scores") }}</button>
+      <!-- Only for a game: its leaderboard, to show on a projector -->
+      <a id="leaderboard-link" class="btn btn-sm btn-outline-primary text-nowrap bi bi-trophy d-none"
+         href="{{ url_for('games.leaderboard_page', assignment_id=assignment_id) }}"> {{ _("Leaderboard") }}</a>
       <a class="btn btn-sm btn-outline-secondary text-nowrap bi bi-file-earmark-excel"
          href="{{ url_for('results.export', assignment_id=assignment_id, kind='xlsx') }}">{{ _("Export Excel") }}</a>
       <a class="btn btn-sm btn-outline-secondary text-nowrap bi bi-file-earmark-pdf"
