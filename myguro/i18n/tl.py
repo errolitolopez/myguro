@@ -53,6 +53,29 @@ TAGLISH = {
     "Login": "Login",
     "Learning Management System": "Learning Management System",
     "Username": "Username",
+    "e.g. jdelacruz": "hal. jdelacruz",
+    # The Trouble logging in page
+    "Trouble logging in?": "Hirap mag-log in?",
+    "Find your problem below.": "Hanapin sa ibaba ang problema mo.",
+    "Forgot your username?": "Nakalimutan mo ba ang username mo?",
+    "It is usually the first letter of your first name and your last name, with no spaces:":
+        "Kadalasan, ito ang unang letra ng first name mo at ang last name mo, nang walang space:",
+    "Some have a number at the end, like jdelacruz2. Capital letters don't matter in a username. Still not sure? Ask your teacher.":
+        "May iba na may numero sa dulo, gaya ng jdelacruz2. Hindi mahalaga ang malalaking letra sa username. Hindi pa rin sigurado? Magtanong sa teacher mo.",
+    "If you made a recovery code, use it to choose a new password.":
+        "Kung gumawa ka ng recovery code, gamitin ito para pumili ng bagong password.",
+    "Use my recovery code": "Gamitin ang recovery code ko",
+    "No recovery code? Ask your teacher or the admin to reset your password. You will choose your own when you log in.":
+        "Walang recovery code? Hilingin sa teacher mo o sa admin na i-reset ang password mo. Pipili ka ng sarili mong password pagka-log in mo.",
+    "Password not accepted?": "Hindi tinatanggap ang password?",
+    "Passwords care about capital letters: check that Caps Lock is off. Tap the eye button to see what you typed.":
+        "Mahalaga ang malalaking letra sa password: siguraduhing naka-off ang Caps Lock. I-tap ang mata para makita ang na-type mo.",
+    "Too many wrong tries?": "Sobrang daming maling try?",
+    "After {tries} wrong tries, you have to wait {minutes} minutes before trying again.":
+        "Pagkatapos ng {tries} maling try, maghintay ng {minutes} minuto bago sumubok ulit.",
+    "Account deactivated, or no account?": "Naka-deactivate ang account, o wala kang account?",
+    "Only the admin makes accounts and turns them on. Ask your teacher or the admin.":
+        "Ang admin lang ang gumagawa at nag-a-activate ng mga account. Magtanong sa teacher mo o sa admin.",
     "Remember my username on this device": "Tandaan ang username ko sa device na ito",
     "Show password": "Ipakita ang password",
     "Hide password": "Itago ang password",

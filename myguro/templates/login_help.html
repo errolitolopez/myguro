@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _("Trouble logging in?") }} · MyGuro{% endblock %}
+
+{% block content %}
+<div class="container text-end pt-2">{% include "_school_clock.html" %}</div>
+<main class="container d-flex flex-column align-items-center justify-content-center flex-grow-1 py-4">
+  <!-- Every way back into an account, in one place, so the login page stays short -->
+  <section class="card shadow-sm w-100" style="max-width: 480px;" aria-labelledby="login-help-title">
+    <div class="card-body p-4 pb-2">
+      <h1 class="h4 text-center mb-1" id="login-help-title">{{ _("Trouble logging in?") }}</h1>
+      <p class="text-center text-body-secondary mb-0">{{ _("Find your problem below.") }}</p>
+    </div>
+    <div class="list-group list-group-flush">
+      <div class="list-group-item p-4">
+        <h2 class="h6 fw-semibold bi bi-person-badge"> {{ _("Forgot your username?") }}</h2>
+        <p class="mb-2">{{ _("It is usually the first letter of your first name and your last name, with no spaces:") }}
+          <span class="text-nowrap">Juan Dela Cruz → <code>jdelacruz</code></span></p>
+        <p class="small text-body-secondary mb-0">{{ _("Some have a number at the end, like jdelacruz2. Capital letters don't matter in a username. Still not sure? Ask your teacher.") }}</p>
+      </div>
+      <div class="list-group-item p-4">
+        <h2 class="h6 fw-semibold bi bi-key"> {{ _("Forgot your password?") }}</h2>
+        <p class="mb-2">{{ _("If you made a recovery code, use it to choose a new password.") }}</p>
+        <a href="{{ url_for('recovery.forgot_page') }}" class="btn btn-primary btn-sm bi bi-shield-lock mb-2"> {{ _("Use my recovery code") }}</a>
+        <p class="small text-body-secondary mb-0">{{ _("No recovery code? Ask your teacher or the admin to reset your password. You will choose your own when you log in.") }}</p>
+      </div>
+      <div class="list-group-item p-4">
+        <h2 class="h6 fw-semibold bi bi-capslock"> {{ _("Password not accepted?") }}</h2>
+        <p class="small mb-0">{{ _("Passwords care about capital letters: check that Caps Lock is off. Tap the eye button to see what you typed.") }}</p>
+      </div>
+      <div class="list-group-item p-4">
+        <h2 class="h6 fw-semibold bi bi-hourglass-split"> {{ _("Too many wrong tries?") }}</h2>
+        <p class="small mb-0">{{ _("After {tries} wrong tries, you have to wait {minutes} minutes before trying again.", tries=max_tries, minutes=lock_minutes) }}</p>
+      </div>
+      <div class="list-group-item p-4">
+        <h2 class="h6 fw-semibold bi bi-person-lock"> {{ _("Account deactivated, or no account?") }}</h2>
+        <p class="small mb-0">{{ _("Only the admin makes accounts and turns them on. Ask your teacher or the admin.") }}</p>
+      </div>
+    </div>
+  </section>
+  <p class="text-center small mt-3 mb-0"><a href="{{ url_for('auth.login_page') }}" class="bi bi-arrow-left"> {{ _("Back to login") }}</a></p>
+</main>
+{% endblock %}

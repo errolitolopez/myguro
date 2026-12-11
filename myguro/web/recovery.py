@@ -3,7 +3,7 @@
 from flask import Blueprint, current_app, jsonify, redirect, render_template, url_for
 
 from myguro.database import get_db
-from myguro.services import RecoveryService
+from myguro.services import LoginThrottle, RecoveryService
 from myguro.web.security import client_address, client_device, current_user, json_body, login_required_api, login_required_page
 
 bp = Blueprint("recovery", __name__)
@@ -14,6 +14,15 @@ def forgot_page():
     if current_user():
         return redirect(url_for("dashboard.page"))
     return render_template("forgot_password.html")
+
+
+@bp.get("/login-help")
+def login_help_page():
+    """Trouble logging in: forgot the username or password, locked out, no account. No login needed."""
+    if current_user():
+        return redirect(url_for("dashboard.page"))
+    return render_template("login_help.html", max_tries=LoginThrottle.MAX_ATTEMPTS,
+                           lock_minutes=LoginThrottle.LOCK_SECONDS // 60)
 
 
 @bp.get("/recovery-code")

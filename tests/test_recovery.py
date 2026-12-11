@@ -186,3 +186,11 @@ def test_the_first_password_change_leads_to_the_recovery_page(admin):
     assert 'data-first-time="1"' in page
     newcomer.post("/api/change-password", json={"current_password": "temp1234", "new_password": "mine1234"})
     assert 'data-first-time="0"' in newcomer.get("/change-password").get_data(as_text=True)
+
+
+def test_login_help_page(app):
+    anonymous = app.test_client()
+    page = anonymous.get("/login-help").get_data(as_text=True)
+    assert "Trouble logging in?" in page and 'href="/forgot-password"' in page
+    assert 'href="/login-help"' in anonymous.get("/login").get_data(as_text=True)
+    assert login("jdelacruz01").get("/login-help").status_code == 302  # already logged in

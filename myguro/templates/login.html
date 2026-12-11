@@ -13,7 +13,8 @@
         <div class="mb-3">
           <label for="username" class="form-label">{{ _("Username") }}</label>
           <input id="username" name="username" type="text" class="form-control form-control-lg"
-                 autocomplete="username" autocapitalize="none" required autofocus>
+                 autocomplete="username" autocapitalize="none" required autofocus
+                 placeholder="{{ _("e.g. jdelacruz") }}">
         </div>
         <div class="mb-3">
           <label for="password" class="form-label">{{ _("Password") }}</label>
@@ -31,8 +32,8 @@
         <div id="login-error" class="alert alert-danger py-2 d-none" role="alert"></div>
         <button id="login-button" type="submit" class="btn btn-success btn-lg w-100 bi bi-box-arrow-in-right">{{ _("Login") }}</button>
       </form>
-      <p class="text-center small mt-3 mb-1"><a href="{{ url_for('recovery.forgot_page') }}">{{ _("Forgot your password?") }}</a></p>
-      <p class="text-center text-body-secondary small mb-0">{{ _("No account? Ask the admin to create one.") }}</p>
+      <!-- Forgot username or password, lock-out, no account: all on the help page -->
+      <p class="text-center small mt-3 mb-0"><a href="{{ url_for('recovery.login_help_page') }}" class="bi bi-question-circle"> {{ _("Trouble logging in?") }}</a></p>
       <div class="mt-3">{% include "_theme_select.html" %}</div>
     </div>
   </div>

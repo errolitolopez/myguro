@@ -11,6 +11,7 @@ TRANSLATED_FILES = [
     # Shared and sign-in pages
     "myguro/templates/_navbar.html", "myguro/templates/base.html", "myguro/templates/_language_select.html",
     "myguro/templates/_theme_select.html", "myguro/templates/login.html", "myguro/templates/forgot_password.html",
+    "myguro/templates/login_help.html",
     "myguro/templates/change_password.html", "myguro/templates/recovery_code.html",
     "myguro/static/js/login.js", "myguro/static/js/forgot-password.js", "myguro/static/js/change-password.js",
     "myguro/static/js/recovery-code.js", "myguro/static/js/password-toggle.js", "myguro/static/js/palette.js",
