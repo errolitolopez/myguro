@@ -705,6 +705,10 @@ document.getElementById("retry-button").addEventListener("click", async (event) 
       showError("answer-error", data.error || t("Could not start again."));
       return;
     }
+    if (data.activity.game_seconds) {
+      window.location.href = `/play/${assignmentId}`; // a game is played again on its game page
+      return;
+    }
     activity = data.activity;
     answers = activity.answers;
     render();

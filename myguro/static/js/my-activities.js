@@ -23,6 +23,7 @@ function statusBadges(activity) {
     badges.append(badge);
   };
 
+  if (activity.game_seconds) add("text-bg-primary bi bi-controller", ` ${t("Game")}`);
   if (activity.closed) add("text-bg-dark", t("Closed"));
   if (activity.done) {
     const score = activity.score;
@@ -51,7 +52,10 @@ function statusBadges(activity) {
 
 function activityItem(activity) {
   const row = document.createElement("a");
-  row.href = `/my-activities/${activity.id}`;
+  // A game opens on its own page (to play, or to see the score and the top players); a closed game the student never
+  // finished can only be read, on the answer page.
+  row.href = activity.game_seconds && !(activity.closed && isTodo(activity))
+    ? `/play/${activity.id}` : `/my-activities/${activity.id}`;
   row.className = "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2";
 
   const left = document.createElement("div");

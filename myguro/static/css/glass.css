@@ -71,6 +71,15 @@
   --warn-hover: #ffca2c;
   --warn-active: #ffcd39;
   --warn-text: #000;
+  /* Game mode answer buttons: four strong colours so a student finds "their" answer at a glance. Each button also has
+     a letter and a shape, so the colour is never the only cue. White text on all four passes contrast. */
+  --game-1: #c0262d;
+  --game-2: #1d5fc4;
+  --game-3: #a15c00;
+  --game-4: #157a3a;
+  --game-text: #fff;
+  --game-right: #15803d;
+  --game-wrong: #b91c1c;
 }
 
 [data-bs-theme="dark"] {
@@ -1460,3 +1469,41 @@ html[data-style="neu"] .card.shadow-sm { box-shadow: var(--neu-raised) !importan
 /* The question cards in the activity editor have their own faint shadow, which hid the neu edge. A smaller raised shadow
    suits them: they sit inside another card. */
 html[data-style="neu"] .question-card { box-shadow: var(--neu-raised-sm); }
+
+/* Game mode (play.html): big answer buttons a thumb can hit on a phone, two to a row from small screens up. */
+.game-choices {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+@media (min-width: 576px) { .game-choices { grid-template-columns: 1fr 1fr; } }
+.game-choice {
+  --game-color: var(--game-1);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--game-color);
+  color: var(--game-text);
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: start;
+}
+.game-choice:nth-child(4n + 2) { --game-color: var(--game-2); }
+.game-choice:nth-child(4n + 3) { --game-color: var(--game-3); }
+.game-choice:nth-child(4n + 4) { --game-color: var(--game-4); }
+.game-choice:hover:not(:disabled) { filter: brightness(1.1); }
+.game-choice:disabled { opacity: 1; } /* the colours stay while the answer is being sent */
+.game-choice .bi { font-size: 1.4rem; }
+/* The timer: a bar that shrinks to nothing; red for the last few seconds. */
+.game-timer { height: 0.6rem; }
+.game-timer .progress-bar { background: var(--accent-gradient); transition: width 0.25s linear; }
+.game-timer.is-low .progress-bar { background: var(--game-wrong); }
+.game-result-right { color: var(--game-right); }
+.game-result-wrong { color: var(--game-wrong); }
+/* The leaderboard on a projector: big numbers that read from the back of the room. */
+.game-points { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.game-podium-1 { --bs-card-border-color: var(--game-3); border-width: 2px; }

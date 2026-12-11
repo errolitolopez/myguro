@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _("Game") }} · MyGuro{% endblock %}
+
+{% block head %}
+<style>
+  .preserve-lines { white-space: pre-wrap; }
+  /* Fill-in-the-blank boxes sit inside the sentence, like blanks on paper (as on the answer page). */
+  .blank-input { display: inline-block; width: 9em; max-width: 100%; vertical-align: baseline; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include "_navbar.html" %}
+
+<main data-reading class="container py-3 pb-5" style="max-width: 760px;" data-assignment-id="{{ assignment_id }}">
+  <a href="{{ url_for('student.activities_page') }}" class="small">‹ {{ _("My activities") }}</a>
+  <div id="game-error" class="alert alert-danger mt-2 d-none" role="alert"></div>
+
+  <header class="mt-2 mb-3">
+    <h1 class="h4 mb-1" id="game-title">{{ _("Loading...") }}</h1>
+    <div class="small text-body-secondary" id="game-details"></div>
+  </header>
+
+  <!-- Before the first question (and after a reload between questions) -->
+  <section id="start-view" class="card mb-3 d-none" aria-labelledby="start-title">
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold bi bi-controller" id="start-title"> {{ _("Game") }}</span>
+      <span class="badge text-bg-light border" id="start-count"></span>
+    </div>
+    <div class="card-body">
+      <ul class="mb-3">
+        <li>{{ _("One question at a time, with a timer. When the time runs out, the question counts as not answered.") }}</li>
+        <li>{{ _("A right answer gets more game points the faster you answer. Right answers in a row add a streak bonus.") }}</li>
+        <li>{{ _("Your score for the class counts only your right answers, not your speed.") }}</li>
+      </ul>
+      <div id="start-closed" class="alert alert-dark small d-none">{{ _("This game is closed. You can't play it anymore.") }}</div>
+      <button id="start-button" type="button" class="btn btn-lg btn-primary w-100 bi bi-play-fill"> {{ _("Start") }}</button>
+    </div>
+  </section>
+
+  <!-- One question on the screen, with its timer -->
+  <section id="question-view" class="card mb-3 d-none" aria-labelledby="question-number">
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold bi bi-question-circle" id="question-number"></span>
+      <span class="small text-nowrap" id="question-score"></span>
+    </div>
+    <div class="card-body">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <div class="progress game-timer flex-grow-1" role="progressbar" aria-label="{{ _("Time left") }}" id="timer-bar">
+          <div class="progress-bar" style="width: 100%;"></div>
+        </div>
+        <span class="fw-semibold text-nowrap" id="timer-text" aria-live="off"></span>
+      </div>
+      <div class="fs-5 fw-semibold mb-3 preserve-lines" id="question-prompt"></div>
+      <div id="question-answer"></div>
+    </div>
+  </section>
+
+  <!-- Right or wrong, after each answer -->
+  <section id="result-view" class="card mb-3 d-none" aria-labelledby="result-title" aria-live="polite">
+    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold" id="result-title"></span>
+      <span class="small text-nowrap" id="result-score"></span>
+    </div>
+    <div class="card-body text-center">
+      <div class="game-points mb-1" id="result-points"></div>
+      <div class="small mb-3 bi bi-fire" id="result-streak"></div>
+      <div class="small text-body-secondary mb-1" id="right-answer-label">{{ _("The right answer") }}</div>
+      <div class="fw-semibold mb-3 preserve-lines" id="right-answer"></div>
+      <button id="next-button" type="button" class="btn btn-lg btn-primary w-100 bi bi-arrow-right-circle"> {{ _("Next question") }}</button>
+    </div>
+  </section>
+
+  <!-- The end: score, place and the top of the leaderboard -->
+  <div id="end-view" class="d-none">
+    <section class="card mb-3" aria-labelledby="end-title">
+      <div class="card-header">
+        <span class="fw-semibold bi bi-trophy" id="end-title"> {{ _("Game over") }}</span>
+      </div>
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <span id="end-ring"></span>
+          <div>
+            <div class="game-points" id="end-points"></div>
+            <div class="small text-body-secondary" id="end-right"></div>
+            <div class="small fw-semibold" id="end-rank"></div>
+          </div>
+        </div>
+        <div id="end-note" class="small text-body-secondary mb-3"></div>
+        <div class="d-flex flex-column flex-sm-row gap-2">
+          <button id="retry-button" type="button" class="btn btn-primary flex-fill bi bi-arrow-repeat d-none"> {{ _("Play again") }}</button>
+          <a id="review-link" class="btn btn-outline-secondary flex-fill bi bi-journal-text" href="#"> {{ _("Review your answers") }}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mb-3" aria-labelledby="top-title">
+      <div class="card-header d-flex justify-content-between align-items-center gap-2">
+        <span class="fw-semibold bi bi-bar-chart-steps" id="top-title"> {{ _("Top players") }}</span>
+        <button id="refresh-button" type="button" class="btn btn-sm btn-outline-secondary bi bi-arrow-clockwise"
+                aria-label="{{ _("Refresh") }}"></button>
+      </div>
+      <ol class="list-group list-group-flush list-group-numbered" id="top-list"></ol>
+    </section>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='js/play.js') }}"></script>
+{% endblock %}
