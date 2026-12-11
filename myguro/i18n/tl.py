@@ -304,6 +304,20 @@ TAGLISH = {
     "Submit your answers?": "I-submit na ba ang mga sagot mo?",
     "You can't change your answers after submitting.": "Hindi mo na mababago ang mga sagot mo pagkatapos mag-submit.",
     "Not yet": "Hindi pa",
+    # One part (activity section) per page, each marked as done before the next
+    "Mark as done": "Markahang tapos",
+    "Parts": "Mga part",
+    "Previous part": "Naunang part",
+    "Next part": "Susunod na part",
+    "Part {number} of {count}": "Part {number} sa {count}",
+    "You marked this part as done. You can read it, but you can't change its answers.":
+        "Minarkahan mo nang tapos ang part na ito. Mababasa mo ito, pero hindi mo na mababago ang mga sagot dito.",
+    "Mark this part as done?": "Markahang tapos ang part na ito?",
+    "You can't change the answers of this part after this. You can still read it.":
+        "Hindi mo na mababago ang mga sagot sa part na ito pagkatapos nito. Mababasa mo pa rin ito.",
+    "1 question in this part has no answer yet.": "1 tanong sa part na ito ang wala pang sagot.",
+    "{count} questions in this part have no answer yet.": "{count} tanong sa part na ito ang wala pang sagot.",
+    "Could not mark the part as done.": "Hindi na-markahang tapos ang part.",
     # --- Feedback ---
     "Rate MyGuro": "I-rate ang MyGuro",
     "Tap the stars: 1 is poor and 5 is excellent. Rate every question, then send. Your answers are private: the admin only sees totals, never who answered. You can send feedback once.":

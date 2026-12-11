@@ -192,6 +192,9 @@ CREATE TABLE IF NOT EXISTS submissions (
     note TEXT NOT NULL DEFAULT '',
     -- 1 = submitted by the teacher closing the assignment, not by the student; re-opening puts it back to in progress
     auto_submitted INTEGER NOT NULL DEFAULT 0,
+    -- The activity sections (parts) the student marked as done in this attempt, a JSON list of section ids.
+    -- The answer page shows one part at a time; a part marked done can be read again but not changed.
+    done_sections TEXT NOT NULL DEFAULT '[]',
     UNIQUE (assignment_id, student_id, attempt)
 );
 

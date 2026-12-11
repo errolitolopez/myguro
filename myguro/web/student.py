@@ -60,6 +60,13 @@ def api_save_answers(assignment_id):
     return jsonify(ok=True)
 
 
+@bp.post("/api/my-activities/<int:assignment_id>/sections/<int:section_id>/done")
+@role_required_api("student")
+def api_part_done(assignment_id, section_id):
+    """Mark one part as done, with its last answers ({answers}); returns the sheet like GET."""
+    return jsonify(activity=service().mark_part_done(assignment_id, section_id, json_body().get("answers", {})))
+
+
 @bp.post("/api/my-activities/<int:assignment_id>/submit")
 @role_required_api("student")
 def api_submit(assignment_id):

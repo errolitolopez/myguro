@@ -46,6 +46,15 @@ class SubmissionRepository(Repository):
             (to_submission_id, from_submission_id),
         )
 
+    def done_sections(self, submission_id):
+        """The ids of the parts (activity sections) marked as done in this attempt, as a set (empty for None)."""
+        if submission_id is None:
+            return set()
+        return set(json.loads(self.value("SELECT done_sections FROM submissions WHERE id = ?", (submission_id,))))
+
+    def set_done_sections(self, submission_id, section_ids):
+        self.execute("UPDATE submissions SET done_sections = ? WHERE id = ?", (json.dumps(section_ids), submission_id))
+
     def answers(self, submission_id):
         """{question id: answer} of a submission."""
         if submission_id is None:

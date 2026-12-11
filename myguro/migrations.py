@@ -196,6 +196,9 @@ def add_missing_columns(db):
         db.execute("ALTER TABLE submissions ADD COLUMN paper INTEGER NOT NULL DEFAULT 0")
         db.execute("ALTER TABLE submissions ADD COLUMN paper_score INTEGER")
         db.execute("ALTER TABLE submissions ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+    if "done_sections" not in submission_columns:
+        # Attempts from before had no parts marked as done: their students go through the parts again.
+        db.execute("ALTER TABLE submissions ADD COLUMN done_sections TEXT NOT NULL DEFAULT '[]'")
 
     add_school_years(db)
 

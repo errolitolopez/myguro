@@ -127,6 +127,10 @@ class StudentWorkService(Service):
                     question["choices"] = [question["choices"][place] for place in orders[question["id"]]]
             if questions_on and section["kind"] == "activity":
                 section["questions"] = shuffle.shuffled_questions(section["questions"], seed, section["id"])
+        # The parts marked as done in the attempt being answered (only parts still on the sheet).
+        part_ids = [section["id"] for section in sections if section["kind"] == "activity"]
+        done = self.submissions.done_sections(submission["id"]) \
+            if submission and not submission["submitted_at"] else set()
         feedback = self.submissions.feedback(last_submitted["id"]) \
             if last_submitted and assignment["scores_released"] and submission["submitted_at"] else {}
         return {
@@ -143,6 +147,8 @@ class StudentWorkService(Service):
             else {question_id: shuffle.to_shown(orders[question_id], answer) if question_id in orders else answer
                   for question_id, answer in self.submissions.answers(submission["id"] if submission else None).items()},
             "submitted_at": submission["submitted_at"] if submission else None,
+            # The answer page shows one part at a time; these parts are done and can only be read.
+            "done_sections": [section_id for section_id in part_ids if section_id in done],
             "attempt": submission["attempt"] if submission else 1,
             "max_attempts": assignment["max_attempts"],
             # A closed activity is final: it can be read again, not answered or tried again.
@@ -174,10 +180,18 @@ class StudentWorkService(Service):
             submission = self.submissions.latest(assignment_id, self.user["id"])
         return submission
 
-    def save_answers(self, submission, questions, posted, orders=None):
+    def attempt_sheet(self, assignment, submission):
+        """(sections, questions, locked question ids, done part ids) of the attempt being answered. A question is
+        locked when its part was marked as done: its saved answer stays as it is."""
+        sections = self.activities.sections(assignment["activity_id"])
+        done = self.submissions.done_sections(submission["id"])
+        locked = {question["id"] for section in sections if section["id"] in done for question in section["questions"]}
+        return sections, [question for section in sections for question in section["questions"]], locked, done
+
+    def save_answers(self, submission, questions, posted, orders=None, locked=()):
         """Save the posted {question id: answer} (only questions of this sheet). orders = the shuffled choice
         orders of this student (see choice_orders): a posted choice is the place on their screen, and is saved as
-        the place in the teacher's list."""
+        the place in the teacher's list. Answers to locked questions (a part marked as done) are left out."""
         if not isinstance(posted, dict):
             raise ValidationError("Answers are not valid.")
         orders = orders or {}
@@ -186,8 +200,8 @@ class StudentWorkService(Service):
         by_id = {str(question["id"]): question for question in questions}
         for key, value in posted.items():
             question = by_id.get(str(key))
-            if question is None:
-                continue  # a question removed by the teacher while the student worked
+            if question is None or question["id"] in locked:
+                continue  # a question removed by the teacher while the student worked, or in a part already done
             self.submissions.save_answer(submission["id"], question["id"], clean_student_answer(question, value))
         self.submissions.touch(submission["id"])
 
@@ -195,17 +209,36 @@ class StudentWorkService(Service):
         """Save answers while working (called automatically as the student types)."""
         assignment = self.require_answerable(assignment_id)
         submission = self.current_attempt(assignment_id)
-        questions = self.activities.questions(assignment["activity_id"])
-        self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions))
+        _, questions, locked, _ = self.attempt_sheet(assignment, submission)
+        self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions),
+                          locked)
         self.commit()
+
+    def mark_part_done(self, assignment_id, section_id, posted):
+        """Save the last answers of a part (an activity section), then mark it as done: the answer page moves on to
+        the next part, and this one can be read again but not changed until the next try. Not logged, like saving."""
+        assignment = self.require_answerable(assignment_id)
+        submission = self.current_attempt(assignment_id)
+        sections, questions, locked, done = self.attempt_sheet(assignment, submission)
+        part_ids = [section["id"] for section in sections if section["kind"] == "activity"]
+        if section_id not in part_ids:
+            raise NotFoundError("Part not found.")
+        if section_id not in done:
+            self.save_answers(submission, questions, posted,
+                              self.choice_orders(assignment, submission["attempt"], questions), locked)
+            self.submissions.set_done_sections(submission["id"], [part for part in part_ids
+                                                                   if part in done or part == section_id])
+            self.commit()
+        return self.detail(assignment_id)
 
     def submit(self, assignment_id, posted):
         """Save the last answers, check them, and submit. Late when after the due date, or after the teacher
         re-opened the activity."""
         assignment = self.require_answerable(assignment_id)
         submission = self.current_attempt(assignment_id)
-        questions = self.activities.questions(assignment["activity_id"])
-        self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions))
+        _, questions, locked, _ = self.attempt_sheet(assignment, submission)
+        self.save_answers(submission, questions, posted, self.choice_orders(assignment, submission["attempt"], questions),
+                          locked)
 
         grade_attempt(self, assignment_id, submission, questions, self.user["id"])
         self.submissions.mark_submitted(submission["id"], is_late(assignment["due_date"], school_today(),

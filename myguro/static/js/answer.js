@@ -1,4 +1,5 @@
-// Student answer page: shows the sheet section by section, saves answers automatically
+// Student answer page: shows the sheet one part (activity section) per page, with the text sections before it;
+// the student marks a part as done to go on to the next one, and a part done can be read but not changed. Saves answers automatically
 // while the student works, and submits. After submitting, the questions are shown read-only
 // and blank (the student's answers are not shown back, except on a question the teacher left a
 // remark on: that one shows the student's answer and the remark), with the score (short answers wait
@@ -11,6 +12,8 @@ let answers = {}; // question id -> answer (choice index, true/false, text, or a
 let changedIds = new Set(); // questions changed since the last save
 let saveTimer = null;
 let saving = null; // the save request in progress, if any
+let pages = []; // while answering: [{sections, part}], see answerPages()
+let pageIndex = 0; // the page on screen
 
 const LETTERS = "ABCDEFGHIJKL";
 const BLANK = /_{3,}/g;
@@ -21,6 +24,7 @@ const SAVE_COOLDOWN = 2000; // ms the Save progress button stays off after a cli
 
 const saveStatus = document.getElementById("save-status");
 const submitModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("submit-modal"));
+const doneModal = bootstrap.Modal.getOrCreateInstance(document.getElementById("done-modal"));
 
 function el(tag, className = "", text = "") {
   const element = document.createElement(tag);
@@ -56,10 +60,17 @@ function allQuestions() {
   return activity.sections.flatMap((section) => section.questions);
 }
 
+function unansweredCount(questions) {
+  return questions.filter((question) => !isAnswered(answers[question.id])).length;
+}
+
+// "Part 2 of 4 · 3 of 10 answered" (no part on a sheet of one page)
 function showProgress() {
   const questions = allQuestions();
-  const answered = questions.filter((question) => isAnswered(answers[question.id])).length;
-  document.getElementById("progress").textContent = t("{answered} of {questions} answered", { answered, questions: questions.length });
+  const answered = questions.length - unansweredCount(questions);
+  const text = t("{answered} of {questions} answered", { answered, questions: questions.length });
+  document.getElementById("progress").textContent = pages.length > 1
+    ? `${t("Part {number} of {count}", { number: pageIndex + 1, count: pages.length })} · ${text}` : text;
 }
 
 // --- Saving as they go -------------------------------------------------------------
@@ -445,6 +456,70 @@ function showResult() {
   document.getElementById("retry-button").classList.toggle("d-none", !activity.can_retry);
 }
 
+// answerPages([text, activity A, text, activity B, text]) -> [{sections: [text, A], part: A},
+// {sections: [text, B, text], part: B}]: each activity section (a part) is a page with the text sections before it,
+// so the reading sits above its questions. Text after the last part goes on its page; a sheet with no part is one page.
+function answerPages(sections) {
+  const result = [];
+  let waiting = [];
+  sections.forEach((section) => {
+    waiting.push(section);
+    if (section.kind === "activity") {
+      result.push({ sections: waiting, part: section });
+      waiting = [];
+    }
+  });
+  if (waiting.length && result.length) result[result.length - 1].sections.push(...waiting);
+  else if (waiting.length) result.push({ sections: waiting, part: null });
+  return result;
+}
+
+function isPageDone(page) {
+  return Boolean(page.part) && activity.done_sections.includes(page.part.id);
+}
+
+// The page being answered: the first part not done yet (the last page when every part is done).
+function openPageIndex() {
+  const index = pages.findIndex((page) => !isPageDone(page));
+  return index === -1 ? pages.length - 1 : index;
+}
+
+// Fits every answer box on screen to its text.
+function fitTextareas() {
+  document.querySelectorAll("#sections textarea").forEach((textarea) => {
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.max(textarea.scrollHeight + 2, 100)}px`;
+  });
+}
+
+// Draws one page while answering. A page done is read-only; the student can go back to it but not past the
+// page being answered. Mark as done is on every page but the last, which has Submit.
+function showPage(index) {
+  pageIndex = index;
+  const page = pages[index];
+  const done = isPageDone(page);
+  const last = index === pages.length - 1;
+  document.getElementById("sections").replaceChildren(...page.sections.map((section) => sectionBlock(section, done)));
+  fitTextareas();
+  document.getElementById("part-done-note").classList.toggle("d-none", !done);
+  document.getElementById("part-nav").classList.toggle("d-none", pages.length < 2);
+  document.getElementById("part-count").textContent = t("Part {number} of {count}", { number: index + 1, count: pages.length });
+  document.getElementById("previous-part").disabled = index === 0;
+  document.getElementById("next-part").disabled = index >= openPageIndex();
+  document.getElementById("done-button").classList.toggle("d-none", done || last);
+  document.getElementById("submit-button").classList.toggle("d-none", !last);
+  showProgress();
+}
+
+document.getElementById("previous-part").addEventListener("click", () => {
+  showPage(pageIndex - 1);
+  window.scrollTo({ top: 0 });
+});
+document.getElementById("next-part").addEventListener("click", () => {
+  showPage(pageIndex + 1);
+  window.scrollTo({ top: 0 });
+});
+
 function render() {
   // Read-only once submitted, and also when the teacher closed it (even for a student who never started).
   const locked = Boolean(activity.submitted_at) || activity.closed;
@@ -460,15 +535,20 @@ function render() {
   showResult();
   // A paper score has no answers here: show the sheet only for reference, collapsed.
   const sectionsArea = document.getElementById("sections");
-  sectionsArea.replaceChildren(...activity.sections.map((section) => sectionBlock(section, locked)));
   sectionsArea.classList.toggle("d-none", locked && activity.paper);
   // Answers come back only after the teacher releases the scores.
   document.getElementById("answers-hidden-note").classList.toggle(
     "d-none", !locked || activity.paper || activity.scores_released);
-  document.querySelectorAll("#sections textarea").forEach((textarea) => {
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.max(textarea.scrollHeight + 2, 100)}px`;
-  });
+  // Read-only (submitted or closed): the whole sheet on one page, to review. Answering: one part per page.
+  pages = locked ? [] : answerPages(activity.sections);
+  if (locked) {
+    sectionsArea.replaceChildren(...activity.sections.map((section) => sectionBlock(section, locked)));
+    fitTextareas();
+    document.getElementById("part-done-note").classList.add("d-none");
+    document.getElementById("part-nav").classList.add("d-none");
+  } else {
+    showPage(openPageIndex());
+  }
 
   // The bottom bar is only for answering.
   const hasQuestions = allQuestions().length > 0;
@@ -498,6 +578,58 @@ async function loadActivity() {
     showError("answer-error", t("Cannot reach the server. Check your connection."));
   }
 }
+
+// --- Mark a part as done -----------------------------------------------------------------
+
+document.getElementById("done-button").addEventListener("click", () => {
+  const unanswered = unansweredCount(pages[pageIndex].part.questions);
+  const warning = document.getElementById("done-warning");
+  warning.textContent = unanswered === 1 ? t("1 question in this part has no answer yet.")
+    : t("{count} questions in this part have no answer yet.", { count: unanswered });
+  warning.classList.toggle("d-none", !unanswered);
+  doneModal.show();
+});
+
+// Sends the part's last answers with the mark, so nothing typed just before is lost, then opens the next page.
+document.getElementById("confirm-done-button").addEventListener("click", async (event) => {
+  const stopLoading = startLoading(event.currentTarget);
+  if (!stopLoading) return;
+  hideError("answer-error");
+  clearTimeout(saveTimer);
+  if (saving) await saving;
+  const part = pages[pageIndex].part;
+  const sending = {};
+  for (const question of part.questions) {
+    sending[question.id] = isAnswered(answers[question.id]) ? answers[question.id] : null;
+  }
+  try {
+    const response = await apiFetch(`/api/my-activities/${assignmentId}/sections/${part.id}/done`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: sending }),
+    });
+    if (!response) return;
+    const data = await response.json();
+    doneModal.hide();
+    if (!response.ok) {
+      showError("answer-error", data.error || t("Could not mark the part as done."));
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    // Only this page could be changed, and its answers were just sent with the mark.
+    changedIds = new Set();
+    activity = data.activity;
+    answers = activity.answers;
+    render();
+    saveStatus.textContent = savedText();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch {
+    doneModal.hide();
+    showError("answer-error", t("Cannot reach the server. Your answers are kept here; try again."));
+  } finally {
+    stopLoading();
+  }
+});
 
 // --- Submit -----------------------------------------------------------------------------
 

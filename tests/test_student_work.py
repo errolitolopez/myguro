@@ -204,3 +204,29 @@ def test_try_again_puts_the_activity_back_in_to_do(teacher):
     assert (to_do(), submitted()) == (1, 0)  # trying again: to do again, and not counted as submitted twice
     student.post(f"/api/my-activities/{assignment_id}/submit", json={"answers": {str(q[0]): 0}})
     assert (to_do(), submitted()) == (0, 1)
+
+
+def test_mark_part_done_locks_its_answers(teacher):
+    assignment_id, activity_id, q, students = setup(teacher)
+    teacher.put(f"/api/activities/{activity_id}/settings", json={"max_attempts": 2})
+    student = login(students[0]["username"])
+    sheet = student.get(f"/api/my-activities/{assignment_id}").get_json()["activity"]
+    text_id, pretest_id, reflection_id = [section["id"] for section in sheet["sections"]]
+    assert sheet["done_sections"] == []
+    done = lambda section_id, answers: student.post(
+        f"/api/my-activities/{assignment_id}/sections/{section_id}/done", json={"answers": answers})
+    # Only an activity section of this sheet is a part
+    assert done(text_id, {}).status_code == 404 and done(99999, {}).status_code == 404
+    # The last answers go with the mark, and the part is done
+    activity = done(pretest_id, {str(q[0]): 1}).get_json()["activity"]
+    assert activity["done_sections"] == [pretest_id] and activity["answers"][str(q[0])] == 1
+    # Its answers no longer change, by saving or submitting; the other part still does
+    student.put(f"/api/my-activities/{assignment_id}/answers", json={"answers": {str(q[0]): 0, str(q[4]): "Why"}})
+    saved = student.get(f"/api/my-activities/{assignment_id}").get_json()["activity"]["answers"]
+    assert saved[str(q[0])] == 1 and saved[str(q[4])] == "Why"
+    submitted = student.post(f"/api/my-activities/{assignment_id}/submit", json={"answers": {str(q[0]): 0}})
+    assert submitted.get_json()["activity"]["answers"][str(q[0])] == 1
+    # A try again starts with every part open again
+    retry = student.post(f"/api/my-activities/{assignment_id}/retry").get_json()["activity"]
+    assert retry["done_sections"] == [] and retry["answers"][str(q[0])] == 1
+    assert reflection_id in [section["id"] for section in retry["sections"]]

@@ -116,6 +116,7 @@ MESSAGES = {
     "You already sent your feedback. Thank you!": "Naipadala mo na ang feedback mo. Salamat!",
     # --- Activities, sections and questions ---
     "Activity not found.": "Hindi nahanap ang activity.",
+    "Part not found.": "Hindi nahanap ang part.",
     "Title is required.": "Kailangan ang title.",
     "Title can be at most {MAX_TITLE_LENGTH} characters.": "Ang title ay hanggang {MAX_TITLE_LENGTH} na characters lang.",
     "Subject is required.": "Kailangan ang subject.",
