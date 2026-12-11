@@ -63,13 +63,15 @@ def check(response, what):
 @click.command("seed-demo")
 @with_appcontext
 def seed_demo_command():
-    """Add a sample class, activity, answers, scores and remarks for the teacher ecruz."""
+    """Add a sample class, activity, answers, scores and remarks for the teacher ecruz, and a game some students
+    already played."""
     app = current_app._get_current_object()
     problems = []
 
     def work():
         try:
             add_demo(app)
+            add_game_demo(app)
         except click.ClickException as error:
             problems.append(error)
 
@@ -134,3 +136,98 @@ def add_demo(app):
     click.echo(f"Added the class {CLASS_NAME} with the activity {ACTIVITY_TITLE}: "
                f"{found[0]['username']} (all right), {found[1]['username']} (mistakes + remarks) submitted, "
                f"{found[2]['username']} unfinished, {len(found) - 3} not started. Passwords: {STUDENT_PASSWORD}.")
+
+
+# --- A game (plan item 72), so the game page and the leaderboard have something to show ---
+
+GAME_TITLE = "Eastern Philosophy Quiz Game"
+GAME_SECONDS = 20
+GAME_SECTIONS = [
+    {"kind": "activity", "title": "Quiz", "description": "Answer before the time runs out.", "questions": [
+        {"type": "multiple_choice", "prompt": "Which originated in India?",
+         "choices": ["Confucianism", "Hinduism", "Taoism", "Shinto"], "answer": 1, "points": 1},
+        {"type": "true_false", "prompt": "Both Buddhism and Taoism originated in China.", "answer": False,
+         "points": 1},
+        {"type": "identification", "prompt": "The philosophy of living by the Dao.",
+         "answer": ["Taoism", "Daoism"], "points": 1},
+        {"type": "fill_blank", "prompt": "Buddhism began in ___ and Taoism in ___.",
+         "answer": [["India"], ["China"]], "points": 2},
+        {"type": "multiple_choice", "prompt": "Who taught respect for elders and family?",
+         "choices": ["Laozi", "Confucius", "Siddhartha Gautama"], "answer": 1, "points": 1},
+        {"type": "matching", "prompt": "Match each teaching to its founder.",
+         "choices": ["Confucius", "Laozi", "Siddhartha Gautama"],
+         "answer": [{"item": "Confucianism", "match": 0}, {"item": "Taoism", "match": 1},
+                    {"item": "Buddhism", "match": 2}], "points": 3},
+    ]},
+]
+# The right answer to each question, by prompt, as the teacher wrote it (choices by text: the game shuffles them).
+GAME_KEY = {
+    "Which originated in India?": "Hinduism",
+    "Both Buddhism and Taoism originated in China.": False,
+    "The philosophy of living by the Dao.": "Taoism",
+    "Buddhism began in ___ and Taoism in ___.": ["India", "China"],
+    "Who taught respect for elders and family?": "Confucius",
+    "Match each teaching to its founder.": [0, 1, 2],
+}
+
+
+def game_answer(question, right):
+    """What a seeded student sends for a question on their screen: the right answer, or a wrong one."""
+    key = GAME_KEY[question["prompt"]]
+    kind = question["type"]
+    if kind == "multiple_choice":
+        place = question["choices"].index(key)
+        return place if right else (place + 1) % len(question["choices"])
+    if kind == "true_false":
+        return key if right else not key
+    if kind == "identification":
+        return key if right else "Confucianism"
+    if kind == "fill_blank":
+        return key if right else [key[0], "Japan"]
+    return key if right else [1, 0, 2]  # matching: two of three swapped
+
+
+def add_game_demo(app):
+    """The game given to the demo class and opened: one student played it all right, one with mistakes, one is
+    half way, one has a question on the screen, the rest have not started."""
+    teacher = app.test_client()
+    log_in(teacher, TEACHER, TEACHER_PASSWORD)
+    if any(item["title"] == GAME_TITLE for item in teacher.get("/api/activities").get_json()["activities"]):
+        click.echo(f"{TEACHER} already has the game {GAME_TITLE}. Nothing added.")
+        return
+    class_id = next((item["id"] for item in teacher.get("/api/classes").get_json()["classes"]
+                     if item["name"] == CLASS_NAME), None)
+    if class_id is None:
+        raise click.ClickException(f"{TEACHER} has no class {CLASS_NAME}.")
+    found = teacher.get(f"/api/classes/{class_id}").get_json()["students"]
+
+    activity_id = check(teacher.post("/api/activities", json={"title": GAME_TITLE, "subject": "Philosophy"}),
+                        "game")["activity"]["id"]
+    check(teacher.put(f"/api/activities/{activity_id}",
+                      json={"title": GAME_TITLE, "subject": "Philosophy", "sections": GAME_SECTIONS}), "game questions")
+    check(teacher.put(f"/api/activities/{activity_id}/settings",
+                      json={"game_seconds": GAME_SECONDS, "max_attempts": 3}), "game mode")
+    given = check(teacher.put(f"/api/activities/{activity_id}/assignments",
+                              json={"assignments": [{"class_id": class_id}]}), "assign game")
+    assignment_id = next(item["assignment"]["id"] for item in given["classes"] if item["id"] == class_id)
+    check(teacher.put(f"/api/assignments/{assignment_id}/status", json={"status": "open"}), "open game")
+
+    # (student, how many questions they answer, which of them they get wrong)
+    total = sum(len(section["questions"]) for section in GAME_SECTIONS)
+    plan = [(found[0], total, set()), (found[1], total, {1, 4}), (found[2], 3, {2}), (found[3], 0, set())]
+    for student, answered, wrong in plan:
+        client = app.test_client()
+        log_in(client, student["username"], STUDENT_PASSWORD)
+        url = f"/api/play/{assignment_id}"
+        game = check(client.post(f"{url}/next"), "game start")["game"]  # the first question goes on the screen
+        for number in range(answered):
+            question = game["question"]
+            check(client.post(f"{url}/answer", json={"question_id": question["id"],
+                                                     "answer": game_answer(question, number not in wrong)}), "play")
+            if number + 1 < total:
+                game = check(client.post(f"{url}/next"), "next question")["game"]
+
+    click.echo(f"Added the game {GAME_TITLE} ({GAME_SECONDS} s per question) to {CLASS_NAME}: "
+               f"{found[0]['username']} (all right), {found[1]['username']} (2 wrong) finished, "
+               f"{found[2]['username']} half way, {found[3]['username']} playing, {len(found) - 4} not started. "
+               f"Passwords: {STUDENT_PASSWORD}.")
