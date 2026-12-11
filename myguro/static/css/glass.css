@@ -326,6 +326,33 @@ footer {
    poked out past the menu's rounded corners. Cut them to the menu's shape. */
 .dropdown-menu.p-0 { overflow: hidden; }
 
+/* The notifications bell's panel. Bootstrap does not place it (data-bs-display="static"), so these rules do. */
+#bell .dropdown-menu { width: 22rem; }
+#bell-list {
+  max-height: 24rem;
+  overflow-y: auto;
+  /* Scrolling to the end of the notes must not start scrolling the page behind the panel. */
+  overscroll-behavior: contain;
+}
+@media (max-width: 575.98px) {
+  /* On a phone the bell is not at the edge of the bar, so a panel hung from it ran off the left of the screen.
+     The bell stops being the anchor (position: static), so the panel hangs from the whole top bar instead
+     (Bootstrap's .navbar is position: relative) and spans the screen with a small gap at each side. */
+  #bell { position: static; }
+  #bell .dropdown-menu {
+    left: 0.5rem;
+    right: 0.5rem;
+    width: auto;
+  }
+  /* Room for the top bar, the panel's header and the tab bar, so the last note is never under the tab bar. */
+  #bell-list { max-height: min(28rem, calc(100dvh - 8rem - var(--tabbar-height))); }
+  /* Taller rows: easier to tap the right note with a thumb. */
+  #bell-list .list-group-item {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
 /* A list inside a card or a window already sits on a panel that has its own shadow. A second big shadow under
    the list made a curved, doubled edge inside the card, so lists there have none. (On the page itself they keep it.) */
 .card .list-group,

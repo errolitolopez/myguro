@@ -47,16 +47,17 @@
     <!-- The bell: notes about the student's activities. notifications.js fills it and shows the unread count. -->
     <div class="dropdown" id="bell">
       <button id="bell-button" class="btn btn-outline-secondary bi bi-bell position-relative" type="button"
-              data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+              data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-display="static" aria-expanded="false"
               aria-label="{{ _("Notifications") }}" title="{{ _("Notifications") }}">
         <span id="bell-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger d-none"></span>
       </button>
-      <div class="dropdown-menu dropdown-menu-end p-0" style="width: 22rem; max-width: 92vw;">
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+      <!-- Placed by glass.css, not by Bootstrap (data-bs-display="static"): on a phone it spans the screen under the top bar. -->
+      <div class="dropdown-menu dropdown-menu-end p-0">
+        <div class="d-flex justify-content-between align-items-center ps-3 pe-2 py-1 border-bottom">
           <h6 class="mb-0">{{ _("Notifications") }}</h6>
-          <button id="bell-read-all" type="button" class="btn btn-link btn-sm p-0">{{ _("Mark all as read") }}</button>
+          <button id="bell-read-all" type="button" class="btn btn-link btn-sm">{{ _("Mark all as read") }}</button>
         </div>
-        <div id="bell-list" class="list-group list-group-flush" style="max-height: 24rem; overflow-y: auto;"></div>
+        <div id="bell-list" class="list-group list-group-flush"></div>
       </div>
     </div>
     {% endif %}
