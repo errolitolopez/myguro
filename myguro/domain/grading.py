@@ -79,6 +79,47 @@ def check_answer(question, value):
     return right == blanks, question["points"] * right // blanks
 
 
+MIN_CLOSE_LENGTH = 4  # shorter answers ("Dao", "Yes") are too easy to match by chance
+SHORT_WORD_LENGTH = 6  # a key shorter than this may be 1 letter off to be close, a longer one 2
+ALTERNATIVE_SEPARATORS = ("/", ",", ";", " or ", " and ")
+
+
+def letters_off(first, second):
+    """How many letters must be added, removed or changed to turn one text into the other (edit distance).
+    letters_off("bhuddhism", "buddhism") -> 1"""
+    previous = list(range(len(second) + 1))
+    for row, letter in enumerate(first, start=1):
+        current = [row]
+        for column, other in enumerate(second, start=1):
+            current.append(min(previous[column] + 1, current[column - 1] + 1,
+                               previous[column - 1] + (letter != other)))
+        previous = current
+    return previous[-1]
+
+
+def close_to_key(given, accepted):
+    """True when a typed answer that is not an exact match is close to one of the accepted answers, so the
+    teacher should look at it: a spelling slip ("Bhuddhism"), a missing plural ("Based on emotion"), a right
+    answer among others ("SPIRIT/SOUL"), or the first words of the key ("Thales" for "Thales of Miletus").
+    It only flags the answer: it never gives points."""
+    given = normalize(given or "")
+    keys = [normalize(answer) for answer in accepted]
+    if not given or given in keys:
+        return False
+    parts = [given]
+    for separator in ALTERNATIVE_SEPARATORS:
+        parts = [piece.strip() for part in parts for piece in part.split(separator)]
+    if len(parts) > 1 and any(part in keys for part in parts):
+        return True
+    for key in keys:
+        if len(given) >= MIN_CLOSE_LENGTH and len(key) >= MIN_CLOSE_LENGTH:
+            if letters_off(given, key) <= (1 if len(key) < SHORT_WORD_LENGTH else 2):
+                return True
+            if key.startswith(given + " "):
+                return True
+    return False
+
+
 def teacher_points(question, points):
     """Points the teacher gives a question: 0 to its points, or None to put a short answer back
     to "to check"."""
