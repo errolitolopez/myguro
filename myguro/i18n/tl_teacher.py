@@ -535,6 +535,31 @@ TEACHER = {
         "Mga sagot na hindi nakakuha ng buong points, magkakasama ang magkaparehong sagot. Ang points na ilalagay sa isang grupo ay mapupunta sa lahat ng estudyante dito.",
     "Type the points for each answer, then press Save scores. Answers not scored yet come first.":
         "Ilagay ang points ng bawat sagot, tapos pindutin ang Save scores. Nauuna ang mga wala pang score.",
+    # --- Check by question: checking short answers with an AI tool of the teacher's own ---
+    "Check with an AI tool (Claude, ChatGPT or Gemini)": "I-check gamit ang AI tool (Claude, ChatGPT o Gemini)",
+    "Copy the answers not scored yet. The question, your guide and the answers are copied, numbered; students' names are not.":
+        "Kopyahin ang mga sagot na wala pang score. Kinokopya ang tanong, ang guide mo at ang mga sagot, may numero; hindi kasama ang pangalan ng mga estudyante.",
+    "Paste them into an AI chat and send.": "I-paste ito sa isang AI chat at i-send.",
+    "Copy its whole reply, paste it below and press Fill in scores.": "Kopyahin ang buong sagot nito, i-paste sa ibaba at pindutin ang Fill in scores.",
+    "Read each answer and change any score you disagree with, then press Save scores.":
+        "Basahin ang bawat sagot at palitan ang score na hindi ka sang-ayon, tapos pindutin ang Save scores.",
+    "Copy answers for AI": "Kopyahin ang mga sagot para sa AI",
+    "Answers for the AI tool": "Mga sagot para sa AI tool",
+    "The AI's reply": "Ang sagot ng AI",
+    "Fill in scores": "Ilagay ang mga score",
+    "The AI can be wrong: a suggestion only. Nothing is saved until you press Save scores. A name written inside an answer is copied too.":
+        "Puwedeng magkamali ang AI: mungkahi lang ito. Walang mase-save hangga't hindi mo pinipindot ang Save scores. Kasama sa kopya ang pangalang isinulat sa loob ng sagot.",
+    "AI: {points} pts": "AI: {points} pts",
+    "Use as remark": "Gawing remark",
+    "No answers left to score.": "Wala nang sagot na kailangang i-score.",
+    "Copied the first {count} answers. Save, then copy again for the rest.": "Nakopya ang unang {count} na sagot. I-save, tapos kopyahin ulit para sa natitira.",
+    "Copied the answers of {count}. Paste them into the AI chat.": "Nakopya ang mga sagot ng {count}. I-paste sa AI chat.",
+    "Copy the answers first, then paste the AI's reply.": "Kopyahin muna ang mga sagot, tapos i-paste ang sagot ng AI.",
+    "Filled in scores for {count}. Check them, then press Save scores.": "Nailagay ang score ng {count}. Tingnan ang mga ito, tapos pindutin ang Save scores.",
+    "No score for number {numbers}.": "Walang score ang numero {numbers}.",
+    "Lines not read: {count}.": "Mga linyang hindi nabasa: {count}.",
+    "No scores found. Paste the AI's whole reply, with lines like 1 | 3 | reason.":
+        "Walang nakitang score. I-paste ang buong sagot ng AI, na may mga linyang tulad ng 1 | 3 | dahilan.",
     # --- Page titles ---
     "Check answers": "Tingnan ang mga sagot",
     "Edit activity": "I-edit ang activity",

@@ -87,5 +87,6 @@ def test_refused_changes_save_nothing(teacher, other_teacher, given):
 def test_the_page_and_its_button(teacher, other_teacher, given):
     assignment_id = given[0]
     assert "Check by question" in teacher.get(f"/results/{assignment_id}").get_data(as_text=True)
-    assert teacher.get(f"/results/{assignment_id}/questions").status_code == 200
+    page = teacher.get(f"/results/{assignment_id}/questions").get_data(as_text=True)
+    assert 'id="ai-tool-box"' in page  # copy the answers for an AI tool, paste its reply back
     assert other_teacher.get(f"/results/{assignment_id}/questions").status_code == 302

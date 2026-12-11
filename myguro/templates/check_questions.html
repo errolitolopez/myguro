@@ -48,6 +48,30 @@
         <input class="form-check-input" type="checkbox" role="switch" id="show-scored">
         <label class="form-check-label small" for="show-scored">{{ _("Show answers already scored") }}</label>
       </div>
+      <!-- Short answers only: the teacher copies the answers (no names) into an AI chat of their own, then pastes its
+           reply back. The page reads the reply and fills in the boxes; nothing goes to an AI service from MyGuro. -->
+      <details id="ai-tool-box" class="border rounded p-2 mt-2 d-none">
+        <summary class="fw-semibold bi bi-stars"> {{ _("Check with an AI tool (Claude, ChatGPT or Gemini)") }}</summary>
+        <ol class="small mt-2 mb-2 ps-3">
+          <li>{{ _("Copy the answers not scored yet. The question, your guide and the answers are copied, numbered; students' names are not.") }}</li>
+          <li>{{ _("Paste them into an AI chat and send.") }}</li>
+          <li>{{ _("Copy its whole reply, paste it below and press Fill in scores.") }}</li>
+          <li>{{ _("Read each answer and change any score you disagree with, then press Save scores.") }}</li>
+        </ol>
+        <button id="ai-copy" type="button" class="btn btn-sm btn-outline-primary bi bi-clipboard">{{ _("Copy answers for AI") }}</button>
+        <span id="ai-copy-status" class="small text-body-secondary ms-2" role="status"></span>
+        <!-- Shown only when the browser cannot copy by itself (a page opened by its Wi-Fi address) -->
+        <textarea id="ai-copy-text" class="form-control form-control-sm font-monospace mt-2 d-none" rows="6" readonly
+                  aria-label="{{ _("Answers for the AI tool") }}"></textarea>
+        <label for="ai-reply" class="form-label small mt-3 mb-1">{{ _("The AI's reply") }}</label>
+        <textarea id="ai-reply" class="form-control form-control-sm font-monospace" rows="4"
+                  placeholder="1 | 3 | Names the idea but no example."></textarea>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+          <button id="ai-fill" type="button" class="btn btn-sm btn-primary bi bi-magic">{{ _("Fill in scores") }}</button>
+          <span id="ai-fill-status" class="small" role="status"></span>
+        </div>
+        <div class="form-text">{{ _("The AI can be wrong: a suggestion only. Nothing is saved until you press Save scores. A name written inside an answer is copied too.") }}</div>
+      </details>
       <div id="answers-empty" class="text-body-secondary d-none">{{ _("Nothing to look at for this question.") }}</div>
     </div>
     <div id="answers-list" class="list-group list-group-flush"></div>

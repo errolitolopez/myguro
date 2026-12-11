@@ -60,7 +60,8 @@ TEACHER_GUIDES = {
          "Identification and fill in the blank: answers that did not get full points are grouped, the same answers "
          "together; Close to the key marks a spelling slip. Type the points for a group (or tap Full points) to give "
          "them to every student in it.",
-         "Short answer: type the points and a remark for each student.",
+         "Short answer: type the points and a remark for each student. Or open Check with an AI tool: copy the "
+         "answers (no names), paste them into Claude, ChatGPT or Gemini, paste its reply back and tap Fill in scores.",
          "Tap Save scores. Checking one student at a time still works the same."]),
     "how-exclude-student": (
         "Excuse an absent student from an activity", "How to exclude a student from one activity, for example when absent.", "classes",
