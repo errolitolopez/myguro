@@ -1,8 +1,12 @@
 """The schedule generator: the admin's setup and timetable pages, and each teacher's own schedule."""
 
-from flask import Blueprint, jsonify, render_template, request
+import io
+
+from flask import Blueprint, jsonify, render_template, request, send_file
 
 from myguro.database import get_db
+from myguro.errors import ValidationError, say
+from myguro.schedule_excel import read_schedule_file, schedule_xlsx_bytes, titles
 from myguro.services import ScheduleService
 from myguro.web.security import current_user, json_body, role_required_api, role_required_page
 
@@ -23,6 +27,41 @@ def admin_page():
 @role_required_page("teacher")
 def my_page():
     return render_template("my_schedule.html", user=current_user())
+
+
+def excel_answer(content, name):
+    return send_file(io.BytesIO(content), as_attachment=True, download_name=name,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.get("/schedule/form.xlsx")
+@role_required_page("admin")
+def blank_form():
+    """The Excel form to fill in, with example rows."""
+    return excel_answer(schedule_xlsx_bytes(), "MyGuro schedule form.xlsx")
+
+
+@bp.get("/schedule/data.xlsx")
+@role_required_page("admin")
+def current_data():
+    """The current sections, teachers and subjects in the same form, to edit and import again."""
+    return excel_answer(schedule_xlsx_bytes(service().export_rows()), "MyGuro schedule data.xlsx")
+
+
+@bp.post("/api/schedule/import")
+@role_required_api("admin")
+def api_import():
+    """Replace the schedule data with an uploaded .xlsx (form field "file") and build. dry_run=1 only checks it."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose an Excel file (.xlsx).")
+    rows, ignored = read_schedule_file(upload.read())
+    result = service().import_file(rows, titles(), dry_run=request.form.get("dry_run") == "1")
+    result["warnings"] += [{"sheet": sheet, "row": None, "message": "This sheet is not read. Use Teacher limits or Section rules."}
+                           for sheet in ignored]
+    for problem in result["errors"] + result["warnings"]:  # data, not raised errors: say them in the person's language
+        problem["message"] = say(problem["message"])
+    return jsonify(result)
 
 
 @bp.get("/api/schedule")

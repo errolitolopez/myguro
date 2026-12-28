@@ -12,6 +12,8 @@
       <div class="small text-body-secondary" id="schedule-status">{{ _("Loading...") }}</div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-outline-success bi bi-file-earmark-excel" data-bs-toggle="modal"
+              data-bs-target="#schedule-import-modal"> {{ _("Import from Excel") }}</button>
       <button id="generate-button" type="button" class="btn btn-success bi bi-magic">{{ _("Build schedule") }}</button>
       <button id="publish-button" type="button" class="btn btn-outline-primary bi bi-send">{{ _("Publish to teachers") }}</button>
     </div>
@@ -179,10 +181,12 @@
     </form>
   </div>
 </div>
+{% include "_schedule_import_modal.html" %}
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-grid.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
+<script src="{{ url_for('static', filename='js/schedule-import.js') }}"></script>
 {% endblock %}

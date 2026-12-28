@@ -293,6 +293,29 @@ ADMIN = {
     "Could not load the feedback.": "Hindi na-load ang feedback.",
     "Nobody has given feedback yet.": "Wala pang nagbigay ng feedback.",
     "Nobody rated this yet": "Wala pang nag-rate nito",
+    # --- Schedule import window ---
+    "Import schedule from Excel":
+        "I-import ang schedule mula sa Excel",
+    "Download the form and fill it in, or download the current data to change it.":
+        "I-download ang form at sagutan ito, o i-download ang kasalukuyang data para baguhin ito.",
+    "Blank form":
+        "Blangkong form",
+    "Current data":
+        "Kasalukuyang data",
+    ". Nothing is saved until you press Import and build.":
+        ". Walang mase-save hangga't hindi mo pinipindot ang Import and build.",
+    "Import and build":
+        "I-import at i-build",
+    "Please check these":
+        "Paki-check ang mga ito",
+    "{sheet}, row {row}: {message}":
+        "{sheet}, row {row}: {message}",
+    "No MyGuro account linked, so they can not see their schedule yet: {names}":
+        "Walang naka-link na MyGuro account, kaya hindi pa nila makikita ang schedule nila: {names}",
+    "Ready to import: {sections}, {teachers}, {periods} a week.":
+        "Handa nang i-import: {sections}, {teachers}, {periods} sa isang linggo.",
+    "Replace all the sections, teachers, subjects and the timetable on this page?":
+        "Palitan ang lahat ng section, teacher, subject at ang timetable sa page na ito?",
     # --- Schedule problems (the admin reads these under the timetable) ---
     "A section has a free period between two lessons.": "May libreng period ang isang section sa pagitan ng dalawang aralin.",
     "A section has {total} periods a week but only {value} fit.": "May {total} na period sa isang linggo ang isang section pero {value} lang ang kasya.",

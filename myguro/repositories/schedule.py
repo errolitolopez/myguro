@@ -27,6 +27,14 @@ class ScheduleRepository(Repository):
         self.execute("DELETE FROM schedule_assignments WHERE section_id = ?", (section_id,))
         self.execute("DELETE FROM schedule_sections WHERE id = ?", (section_id,))
 
+    def set_strand(self, section_id, strand):
+        self.execute("UPDATE schedule_sections SET strand = ? WHERE id = ?", (strand, section_id))
+
+    def clear(self):
+        """Delete all of it: the timetable, the subjects, the teachers and the sections (an import replaces them)."""
+        for table in ("schedule_slots", "schedule_assignments", "schedule_blocked", "schedule_teachers", "schedule_sections"):
+            self.execute(f"DELETE FROM {table}")
+
     # --- teachers
     def teachers(self):
         return self.all("SELECT * FROM schedule_teachers ORDER BY name COLLATE NOCASE")

@@ -1,6 +1,7 @@
 import random
 
 from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, generate)
+from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
 from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
 from myguro.repositories import ScheduleRepository
@@ -77,7 +78,7 @@ class ScheduleService(Service):
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         return {
             "sections": [{"id": row["id"], "name": row["name"], "grade": row["grade"], "room": row["room"],
-                          "adviser": row["adviser"]} for row in self.schedule.sections()],
+                          "adviser": row["adviser"], "strand": row["strand"]} for row in self.schedule.sections()],
             "teachers": [self.teacher_json(row, blocked) for row in self.schedule.teachers()],
             "assignments": [{"id": row["id"], "section_id": row["section_id"], "subject": row["subject"],
                              "teacher_id": row["teacher_id"], "per_week": row["per_week"], "days": days_of(row),
@@ -199,6 +200,82 @@ class ScheduleService(Service):
         self.schedule.delete_assignment(assignment_id)
         self.log("schedule.assignment_deleted", "settings", f"Removed {row['subject']} from a schedule section.")
         self.commit()
+
+    # --- the Excel file ------------------------------------------------------------------------------
+
+    def import_file(self, rows, titles, dry_run):
+        """Replace all the schedule data with an Excel file's (rows from read_schedule_file) and build the timetable.
+        dry_run only checks it. Any error: nothing is saved. Returns {"errors", "warnings", "summary", "built"}."""
+        accounts = {row["username"].lower(): row["id"] for row in self.schedule.teacher_accounts()}
+        file = ScheduleFile(rows, titles, accounts)
+        self.keep_links(file.teachers, set(accounts.values()))
+        answer = {"errors": file.errors, "warnings": file.warnings, "summary": None, "built": None}
+        if file.errors:
+            return answer
+        answer["summary"] = file.summary()
+        if dry_run:
+            return answer
+        self.schedule.clear()
+        section_ids, teacher_ids = {}, {}
+        for name, item in file.sections.items():
+            section_ids[name] = self.schedule.add_section(name, item["grade"], item["room"], item["adviser"])
+            self.schedule.set_strand(section_ids[name], item["strand"])
+        for name, item in file.teachers.items():
+            teacher_ids[name] = self.schedule.add_teacher(name, item["user_id"], item["max_gap"], item["max_per_day"])
+            self.schedule.set_blocked(teacher_ids[name], sorted(item["blocked"]))
+        for item in file.assignments.values():
+            assignment_id = self.schedule.set_assignment(section_ids[item["section"]], item["subject"],
+                                                         teacher_ids[item["teacher"]], item["per_week"])
+            self.schedule.set_days(assignment_id, item["days"], item["days_must"])
+        self.log("schedule.imported", "settings", f"Imported the schedule from Excel: {len(section_ids)} sections, "
+                 f"{len(teacher_ids)} teachers.")
+        answer["built"] = self.generate()  # commits, so the data and its timetable are saved together
+        return answer
+
+    def keep_links(self, teachers, active):
+        """A teacher with no username in the file keeps the account linked to the same name now."""
+        used = {item["user_id"] for item in teachers.values()}
+        for row in self.schedule.teachers():
+            item = teachers.get(tidy(row["name"]))
+            if item and item["user_id"] is None and row["user_id"] in active and row["user_id"] not in used:
+                item["user_id"] = row["user_id"]
+                used.add(row["user_id"])
+
+    def export_rows(self):
+        """The current sections, teachers and subjects as the rows of the Excel file (see schedule_excel.SHEETS)."""
+        sections = {row["id"]: row for row in self.schedule.sections()}
+        teachers = {row["id"]: row for row in self.schedule.teachers()}
+        usernames = {row["id"]: row["username"] for row in self.schedule.teacher_accounts()}
+        blocked = self.schedule.blocked()
+        subjects, load, rules = {}, {}, {}
+        for row in self.schedule.assignments():
+            section, days = sections[row["section_id"]], tuple(days_of(row))
+            subjects.setdefault(section["id"], []).append(row["subject"])
+            key = (teachers[row["teacher_id"]]["name"], row["subject"], section["grade"], row["per_week"])
+            load.setdefault(key, []).append(section["name"])
+            if days:
+                rules.setdefault((row["subject"], days, row["days_must"]), []).append(section["name"])
+        limits = []
+        for row in teachers.values():
+            days = {}
+            for day, period in blocked.get(row["id"], []):
+                days.setdefault(f"day{day}", []).append(str(period + 1))
+            if days or row["max_per_day"] is not None or row["max_gap"] is not None or row["user_id"] in usernames:
+                limits.append({"teacher": row["name"], "max_per_day": row["max_per_day"], "max_gap": row["max_gap"],
+                               "username": usernames.get(row["user_id"]),
+                               **{day: "All" if len(periods) == len(PERIOD_TIMES) else ", ".join(periods)
+                                  for day, periods in days.items()}})
+        return {
+            "load": [{"teacher": teacher, "subject": subject, "grade": grade, "count": len(names), "per_week": per_week,
+                      "minutes": PERIOD_MINUTES, "sections": ", ".join(names)}
+                     for (teacher, subject, grade, per_week), names in sorted(load.items())],
+            "sections": [{"section": row["name"], "grade": row["grade"], "strand": row["strand"], "room": row["room"],
+                          "adviser": row["adviser"], "subjects": ", ".join(subjects.get(row["id"], []))}
+                         for row in sections.values()],
+            "limits": limits,
+            "rules": [{"target": ", ".join(names), "subject": subject, "days": ", ".join(DAY_NAMES[day][:3] for day in days),
+                       "mode": "Must" if must else "Prefer"} for (subject, days, must), names in rules.items()],
+        }
 
     # --- building and changing the timetable ------------------------------------------------------
 
