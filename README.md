@@ -42,6 +42,7 @@ Built with Python (Flask), SQLite, vanilla JavaScript and Bootstrap 5.
 - Export results to Excel or PDF from the results page: summary and one row per student with status, submitted time, score, percent and a score per activity section (Excel for computing grades, PDF to print or send)
 - Calendar (admin, teachers, students): a month view of the Philippine holidays — regular holidays, special non-working and working days, worked out from the year (Holy Week follows Easter; National Heroes Day is the last Monday of August). The admin adds, edits and removes **local holidays** (a town fiesta, Eid'l Fitr and other days announced each year) with the Add local holiday button. Design: `docs/myguro/holiday-calendar-design.md`
 - Schedule import (admin, Schedule page, **Import from Excel**, beta): download the blank form, fill in the teaching load, sections, teacher limits and section rules, then **Check file** (a preview, or the problems by sheet and row) and **Import and build**. It replaces everything on the page. **Current data** downloads the same form filled in, to edit and import again (hand swaps are not in it). Section rules put a subject on certain days: Must (no other day) or Prefer (those days first). Class hours are still the fixed six periods
+- Schedule as Word files (admin, Schedule page, **Download as Word**): the teachers' program (a page per teacher) and the class program (a page per section), for all or one. Upload the school's letterhead (any .docx; only its header and footer are kept) and the details form (Excel: positions, signatories, the term, subject names) once; neither changes the timetable. What is missing is a gray [placeholder], and the photo is a placeholder picture. Minutes = sections x sessions x 50
 - School events on the Calendar: the DepEd school calendar for SY 2026-2027 (DepEd Order No. 09, s. 2026, Annex B) is loaded once; everyone sees it, and the admin adds, edits and removes events
 
 ### Planned
@@ -94,6 +95,7 @@ myguro/
   seed.py               flask --app app seed (sample accounts)
   seed_demo.py          flask --app app seed-demo (sample class, answers, remarks)
   exports.py            results to Excel / PDF
+  schedule_docx.py      the schedule's Word files (data from services/schedule_word.py)
   schedule_excel.py     the schedule's Excel form: reading it and making it (rules in domain/schedule_import.py)
   imports.py            reading students from an Excel file, and its template
   docx_files.py         reading an activity sheet from a Word file into lines, and the Word template
