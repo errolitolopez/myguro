@@ -8,6 +8,13 @@ let tradeGrids = null; // the two tables of the last answer
 let tradeBusy = false; // a tap while the server answers is ignored, so moves stay in order
 
 const SIDES = ["left", "right"];
+// fillTrade("left", "t") lists every teacher on the left side, fillTrade("left", "s") every section
+function fillTrade(side, kind) {
+  byId(`trade-${side}-kind`).value = kind;
+  const items = kind === "s" ? data.sections : data.teachers;
+  byId(`trade-${side}`).replaceChildren(...items.map((item) => new Option(item.name, `${kind}:${item.id}`)));
+}
+
 const tradeViews = () => SIDES.map((side) => byId(`trade-${side}`).value);
 
 // Sends the moves. Returns the server's answer, or null after showing the error.
@@ -125,10 +132,17 @@ byId("trade-save").addEventListener("click", () => {
 });
 
 // Another timetable on one side: the unsaved moves stay, only the tables change.
-SIDES.forEach((side) => byId(`trade-${side}`).addEventListener("change", () => {
-  firstTap = null;
-  tryMoves(moves);
-}));
+SIDES.forEach((side) => {
+  const show = () => {
+    firstTap = null;
+    tryMoves(moves);
+  };
+  byId(`trade-${side}`).addEventListener("change", show);
+  byId(`trade-${side}-kind`).addEventListener("change", (event) => {
+    fillTrade(side, event.target.value);
+    show();
+  });
+});
 
 byId("schedule-trade-modal").addEventListener("show.bs.modal", () => {
   moves = [];
@@ -136,12 +150,8 @@ byId("schedule-trade-modal").addEventListener("show.bs.modal", () => {
   tradeGrids = null;
   hideError("trade-error");
   const now = byId("view-select").value; // start with the timetable that is open on the page
-  SIDES.forEach((side) => {
-    const select = byId(`trade-${side}`);
-    select.replaceChildren(
-      ...data.sections.map((section) => new Option(t("Section: {name}", { name: section.name }), `s:${section.id}`)),
-      ...data.teachers.map((teacher) => new Option(t("Teacher: {name}", { name: teacher.name }), `t:${teacher.id}`)));
-  });
+  const kind = now.startsWith("t:") || now === "all:teachers" ? "t" : "s";
+  SIDES.forEach((side) => fillTrade(side, kind));
   if (/^[st]:/.test(now)) byId("trade-left").value = now;
   const other = [...byId("trade-right").options].find((option) => option.value !== byId("trade-left").value);
   if (other) byId("trade-right").value = other.value;

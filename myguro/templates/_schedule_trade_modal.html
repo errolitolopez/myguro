@@ -20,7 +20,14 @@
         <div class="row g-3">
           {% for side, label in (("left", _("First timetable")), ("right", _("Second timetable"))) %}
           <div class="col-lg-6">
-            <select id="trade-{{ side }}" class="form-select mb-2" aria-label="{{ label }}"></select>
+            <!-- Sections and teachers apart: a browser shows about 20 choices of a list, so the last teachers were hidden -->
+            <div class="d-flex gap-2 mb-2">
+              <select id="trade-{{ side }}-kind" class="form-select w-auto" aria-label="{{ label }}: {{ _("Show") }}">
+                <option value="s">{{ _("Section") }}</option>
+                <option value="t">{{ _("Teacher") }}</option>
+              </select>
+              <select id="trade-{{ side }}" class="form-select" aria-label="{{ label }}"></select>
+            </div>
             <div class="table-responsive">
               <table class="table table-bordered align-middle text-center bg-body small mb-0">
                 <thead id="trade-{{ side }}-head"></thead>
