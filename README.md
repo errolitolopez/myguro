@@ -41,6 +41,7 @@ Built with Python (Flask), SQLite, vanilla JavaScript and Bootstrap 5.
 - Results (teacher): per class and activity — submitted / not started / late / average / points to check, and a table of every student with their score and a score per activity section (e.g. pre-test vs post-test), with search and filters. Tap a student to open a page with their answers next to the answer key (with Save & next student, so the teacher can check the whole class one after another), score short answers, change any question's points (e.g. accept another spelling), look at earlier attempts, or give them another try. For a student who answered on paper, enter a paper score (the total, optional late and note); it counts like a submission and can be edited or removed. After a paper score the student can't answer online unless the teacher gives them another try A student who is absent can be excluded from one activity with the Exclude button on their row (they no longer see it, and are left out of the totals and the average); Add back restores it with their saved answers. A student who already submitted can't be excluded
 - Export results to Excel or PDF from the results page: summary and one row per student with status, submitted time, score, percent and a score per activity section (Excel for computing grades, PDF to print or send)
 - Calendar (admin, teachers, students): a month view of the Philippine holidays — regular holidays, special non-working and working days, worked out from the year (Holy Week follows Easter; National Heroes Day is the last Monday of August). The admin adds, edits and removes **local holidays** (a town fiesta, Eid'l Fitr and other days announced each year) with the Add local holiday button. Design: `docs/myguro/holiday-calendar-design.md`
+- Schedule import (admin, Schedule page, **Import from Excel**, beta): download the blank form, fill in the teaching load, sections, teacher limits and section rules, then **Check file** (a preview, or the problems by sheet and row) and **Import and build**. It replaces everything on the page. **Current data** downloads the same form filled in, to edit and import again (hand swaps are not in it). Section rules put a subject on certain days: Must (no other day) or Prefer (those days first). Class hours are still the fixed six periods
 - School events on the Calendar: the DepEd school calendar for SY 2026-2027 (DepEd Order No. 09, s. 2026, Annex B) is loaded once; everyone sees it, and the admin adds, edits and removes events
 
 ### Planned
@@ -93,6 +94,7 @@ myguro/
   seed.py               flask --app app seed (sample accounts)
   seed_demo.py          flask --app app seed-demo (sample class, answers, remarks)
   exports.py            results to Excel / PDF
+  schedule_excel.py     the schedule's Excel form: reading it and making it (rules in domain/schedule_import.py)
   imports.py            reading students from an Excel file, and its template
   docx_files.py         reading an activity sheet from a Word file into lines, and the Word template
   domain/               rules with no Flask or SQL: cleaning input, sheets and questions,
