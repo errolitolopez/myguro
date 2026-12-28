@@ -316,7 +316,14 @@ function assignmentRow(assignment) {
     actions.append(remove);
   }
   row.append(actions);
+  if (assignment && assignment.days.length) row.append(el("div", "col-12 small text-body-secondary mt-1", daysNote(assignment)));
   return row;
+}
+
+// daysNote({days: [0, 1, 2], days_must: true}) -> "Only on Mon, Tue, Wed" (the rule comes from the Excel file)
+function daysNote(assignment) {
+  const days = assignment.days.map((day) => data.days[day].slice(0, 3)).join(", ");
+  return assignment.days_must ? t("Only on {days}", { days }) : t("On {days} first, then the other days", { days });
 }
 
 function renderAssignments() {

@@ -89,6 +89,11 @@ class ScheduleRepository(Repository):
         return self.value("SELECT id FROM schedule_assignments WHERE section_id = ? AND subject = ?",
                           (section_id, subject))
 
+    def set_days(self, assignment_id, days, must):
+        """The days (0-4) a subject may be on (must), or should be on first (not must); none = any day."""
+        self.execute("UPDATE schedule_assignments SET days = ?, days_must = ? WHERE id = ?",
+                     (",".join(str(day) for day in sorted(days)), int(must), assignment_id))
+
     def delete_assignment(self, assignment_id):
         self.execute("DELETE FROM schedule_assignments WHERE id = ?", (assignment_id,))
 

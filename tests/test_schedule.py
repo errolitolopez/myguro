@@ -91,3 +91,25 @@ def test_a_ten_section_school_is_built_in_a_few_seconds():
     hard = {"teacher_double", "teacher_blocked", "wrong_count"}
     assert [p for p in check(result["slots"], assignments, teachers, PERIODS) if p["kind"] in hard] == []
     assert time.time() - started < 60
+
+
+def test_day_rules_and_long_subjects():
+    """18 periods a week of one subject: on three days only, or on those three days first."""
+    blocked = {(day, 5) for day in range(DAYS)}  # teacher 2 cannot teach the last period
+    assignments = [
+        {"section_id": 1, "subject": "LONG", "teacher_id": 1, "per_week": 18, "days": [0, 1, 2], "days_must": True},
+        {"section_id": 2, "subject": "LONG", "teacher_id": 2, "per_week": 18, "days": [0, 1, 2], "days_must": False},
+        {"section_id": 3, "subject": "LONG", "teacher_id": 3, "per_week": 18},
+        *({"section_id": s, "subject": "PE", "teacher_id": 4, "per_week": 2, "days": [3, 4]} for s in (1, 2, 3))]
+    teachers = {1: {}, 2: {"blocked": blocked}, 3: {}, 4: {}}
+    result = generate(assignments, teachers, PERIODS, seed=1, restarts=2, steps=8000)
+    assert result["unplaced"] == [] and result["problems"] == []
+    slots = result["slots"]
+    assert {slot[1] for slot in slots if slot[0] == 1 and slot[3] == "LONG"} == {0, 1, 2}
+    assert sum(1 for slot in slots if slot[0] == 2 and slot[3] == "LONG" and slot[1] > 2) == 3  # only what is left
+    assert {slot[1] for slot in slots if slot[3] == "PE"} <= {3, 4}
+    assert [p for p in check(slots, assignments, teachers, PERIODS) if p["kind"] in ("wrong_day", "too_many_subject")] == []
+
+    # Without the last period, 18 do not fit on three days: said before the search
+    teachers[1]["blocked"] = blocked
+    assert any(p["kind"] == "days_full" for p in generate(assignments, teachers, PERIODS, steps=100)["problems"])

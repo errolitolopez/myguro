@@ -10,7 +10,12 @@ PUBLISHED_KEY = "schedule_published"
 MAX_GAP_KEY = "schedule_max_gap"
 MAX_PER_DAY_KEY = "schedule_max_per_day"
 # A swap that breaks one of these is refused; the other broken rules are only warned about.
-HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day")
+HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day")
+
+
+def days_of(row):
+    """The days in an assignment's row, "0,1,2" -> [0, 1, 2]."""
+    return [int(day) for day in row["days"].split(",") if day]
 
 
 def period_label(index):
@@ -53,7 +58,8 @@ class ScheduleService(Service):
         """The assignments and teachers in the shapes the generator and the checker take."""
         blocked = self.schedule.blocked()
         assignments = [{"section_id": row["section_id"], "subject": row["subject"], "teacher_id": row["teacher_id"],
-                        "per_week": row["per_week"]} for row in self.schedule.assignments()]
+                        "per_week": row["per_week"], "days": days_of(row), "days_must": bool(row["days_must"])}
+                       for row in self.schedule.assignments()]
         teachers = {row["id"]: {"blocked": set(blocked.get(row["id"], [])), "max_gap": row["max_gap"],
                                 "max_per_day": row["max_per_day"]} for row in self.schedule.teachers()}
         return assignments, teachers
@@ -74,7 +80,8 @@ class ScheduleService(Service):
                           "adviser": row["adviser"]} for row in self.schedule.sections()],
             "teachers": [self.teacher_json(row, blocked) for row in self.schedule.teachers()],
             "assignments": [{"id": row["id"], "section_id": row["section_id"], "subject": row["subject"],
-                             "teacher_id": row["teacher_id"], "per_week": row["per_week"]}
+                             "teacher_id": row["teacher_id"], "per_week": row["per_week"], "days": days_of(row),
+                             "days_must": bool(row["days_must"])}
                             for row in self.schedule.assignments()],
             "accounts": [dict(row) for row in self.schedule.teacher_accounts()],
             "rules": self.rules(),
@@ -222,7 +229,7 @@ class ScheduleService(Service):
     def swap(self, data):
         """Swap what two periods of one section hold, as {section_id, a: [day, period], b: [day, period]}. A free
         period can be swapped with a lesson (it moves there). Refused when a teacher would be in two places, in a
-        period they cannot teach, or over their limit a day; other broken rules come back as warnings."""
+        period they cannot teach, or over their limit a day, or a subject on a day it is not allowed on; other broken rules come back as warnings."""
         section = self.require_section(data.get("section_id"))
         cells = []
         for key in ("a", "b"):

@@ -20,7 +20,7 @@ BREAK_AFTER = 2  # the index of the period the health break follows
 DEFAULT_RULES = {
     "max_gap": 2,           # longest idle stretch (in periods) a teacher may have between two classes of a day
     "max_per_day": None,    # most periods a teacher teaches in a day; None = every period of the day
-    "max_subject_per_day": 2,  # most periods of one subject a section has in a day
+    "max_subject_per_day": 2,  # most periods of one subject a section has in a day (more for a long subject)
 }
 
 # How much each avoided thing costs. A smaller total is a better timetable.
@@ -28,14 +28,29 @@ LONG_GAP_PENALTY = 1000   # per idle period beyond max_gap
 GAP_PENALTY = 10          # per idle period between a teacher's classes
 HOLE_PENALTY = 60         # per free period in a section's day that has a lesson after it
 TOO_MANY_PENALTY = 500    # per period over max_subject_per_day
-SPLIT_PENALTY = 40        # a subject twice in one day, but not back to back
+SPLIT_PENALTY = 40        # per break in a subject's periods of one day (they should be back to back)
+OFF_DAY_PENALTY = 200     # per period of a subject outside the days it prefers
 SPREAD_PENALTY = 25       # per day a subject could use but does not
+
+
+def open_periods(teacher, periods, days=range(DAYS)):
+    """How many periods on these days the teacher ({"blocked": ...}) can teach."""
+    blocked = teacher.get("blocked", ())
+    return sum(1 for day in days for period in range(periods) if (day, period) not in blocked)
 
 
 def check_inputs(assignments, teachers, periods):
     """Problems that make a timetable impossible whatever the search does (a list of sentences)."""
     problems = []
     per_section, per_teacher = {}, {}
+    for item in assignments:
+        if item.get("days") and item.get("days_must", True):
+            open_slots = open_periods(teachers.get(item["teacher_id"], {}), periods, item["days"])
+            if item["per_week"] > open_slots:
+                problems.append({"kind": "days_full", "section_id": item["section_id"], "subject": item["subject"],
+                                 "teacher_id": item["teacher_id"],
+                                 "message": f"{item['subject']} needs {item['per_week']} periods on its days but only "
+                                            f"{open_slots} are open."})
     for item in assignments:
         per_section[item["section_id"]] = per_section.get(item["section_id"], 0) + item["per_week"]
         per_teacher[item["teacher_id"]] = per_teacher.get(item["teacher_id"], 0) + item["per_week"]
@@ -61,11 +76,15 @@ class Timetable:
         self.teachers = teachers
         self.lessons = []  # (section_id, subject, teacher_id), one per period to place
         self.per_week = {}  # (section_id, subject) -> periods a week
+        self.must_days = {}  # (section_id, subject) -> the only days it may be on
+        self.prefer_days = {}  # (section_id, subject) -> the days it should be on first
         for item in assignments:
             for _ in range(item["per_week"]):
                 self.lessons.append((item["section_id"], item["subject"], item["teacher_id"]))
             key = (item["section_id"], item["subject"])
             self.per_week[key] = self.per_week.get(key, 0) + item["per_week"]
+            if item.get("days"):
+                (self.must_days if item.get("days_must", True) else self.prefer_days)[key] = frozenset(item["days"])
         self.sections = sorted({lesson[0] for lesson in self.lessons})
         # grid[section][day][period] = lesson number or None
         self.grid = {s: [[None] * periods for _ in range(DAYS)] for s in self.sections}
@@ -87,6 +106,18 @@ class Timetable:
 
     def teacher_free(self, teacher, day, period):
         return not self.occupied.get((teacher, day, period)) and not self.blocked(teacher, day, period)
+
+    def day_allowed(self, section, subject, day):
+        days = self.must_days.get((section, subject))
+        return days is None or day in days
+
+    def subject_limit(self, section, subject):
+        """Most periods of the subject in one day: the rule, or more when the week's periods can not fit
+        otherwise (18 a week is 4 a day; 18 a week on three days is 6 a day)."""
+        key = (section, subject)
+        days = len(self.must_days.get(key) or self.prefer_days.get(key) or range(DAYS))
+        needed = math.ceil(self.per_week.get(key, 0) / days)
+        return min(self.periods, max(self.rules["max_subject_per_day"], needed))
 
     # --- changing the state ---------------------------------------------------------------------
 
@@ -127,18 +158,23 @@ class Timetable:
             subject = self.lessons[lesson][1]
             counts[subject] = counts.get(subject, 0) + 1
             where.setdefault(subject, []).append(period)
-        limit = self.rules["max_subject_per_day"]
         for subject, count in counts.items():
+            limit = self.subject_limit(section, subject)
             if count > limit:
                 cost += (count - limit) * TOO_MANY_PENALTY
-            elif count == 2 and where[subject][1] - where[subject][0] != 1:
-                cost += SPLIT_PENALTY
+            else:
+                cost += SPLIT_PENALTY * sum(1 for a, b in zip(where[subject], where[subject][1:]) if b - a != 1)
+            preferred = self.prefer_days.get((section, subject))
+            if preferred is not None and day not in preferred:
+                cost += count * OFF_DAY_PENALTY
         return cost
 
     def section_subject_cost(self, section, subject):
         days = sum(1 for day in range(DAYS)
                    if any(lesson is not None and self.lessons[lesson][1] == subject for lesson in self.grid[section][day]))
-        return max(0, min(self.per_week[(section, subject)], DAYS) - days) * SPREAD_PENALTY
+        key = (section, subject)
+        usable = len(self.must_days.get(key) or self.prefer_days.get(key) or range(DAYS))
+        return max(0, min(self.per_week[key], usable) - days) * SPREAD_PENALTY
 
     def total_cost(self):
         cost = 0
@@ -168,21 +204,32 @@ class Timetable:
         section, subject, teacher = self.lessons[lesson]
         if self.grid[section][day][period] is not None or not self.teacher_free(teacher, day, period):
             return False
-        if self.teacher_load.get((teacher, day), 0) >= self.max_per_day(teacher):
+        if self.teacher_load.get((teacher, day), 0) >= self.max_per_day(teacher) or not self.day_allowed(section, subject, day):
             return False
         same = sum(1 for other in self.grid[section][day] if other is not None and self.lessons[other][1] == subject)
-        return same < self.rules["max_subject_per_day"]
+        return same < self.subject_limit(section, subject)
+
+    def slack(self, lesson):
+        """How much room a lesson has to spare: the open periods left over by its teacher, or by its own days.
+        The lessons with the least are placed first."""
+        section, subject, teacher = self.lessons[lesson]
+        info = self.teachers.get(teacher, {})
+        load = sum(1 for other in self.lessons if other[2] == teacher)
+        spare = open_periods(info, self.periods) - load
+        days = self.must_days.get((section, subject))
+        if days is None:
+            return spare
+        return min(spare, open_periods(info, self.periods, days) - self.per_week[(section, subject)])
 
     def place_greedily(self, rng):
         """Put every lesson in the best free slot it can have right now. Returns the lessons left over."""
-        load = {}
-        for _, _, teacher in self.lessons:
-            load[teacher] = load.get(teacher, 0) + 1
-        order = sorted(range(len(self.lessons)), key=lambda n: (-load[self.lessons[n][2]], rng.random()))
+        slack = {lesson: self.slack(number) for number, lesson in enumerate(self.lessons)}  # once per kind of lesson
+        order = sorted(range(len(self.lessons)), key=lambda n: (slack[self.lessons[n]], rng.random()))
         left = []
         for lesson in order:
             section, subject, teacher = self.lessons[lesson]
             best, best_score = None, None
+            preferred = self.prefer_days.get((section, subject))
             for day in range(DAYS):
                 same_today = sum(1 for o in self.grid[section][day] if o is not None and self.lessons[o][1] == subject)
                 filled = sum(1 for o in self.grid[section][day] if o is not None)
@@ -190,6 +237,8 @@ class Timetable:
                     if not self.can_place(lesson, day, period):
                         continue
                     score = same_today * 30 + abs(period - filled) * 12  # fill the day from the top, spread subjects
+                    if preferred is not None and day not in preferred:
+                        score += OFF_DAY_PENALTY
                     taught = [p for p in range(self.periods) if self.occupied.get((teacher, day, p))]
                     if taught:  # stay close to the teacher's other classes that day
                         score += max(0, min(abs(period - p) for p in taught) - 1) * 15
@@ -229,8 +278,8 @@ class Timetable:
             for lesson, _, there in moves:
                 if lesson is None:
                     continue
-                teacher = self.lessons[lesson][2]
-                if (not self.teacher_free(teacher, *there)
+                _, subject, teacher = self.lessons[lesson]
+                if (not self.teacher_free(teacher, *there) or not self.day_allowed(section, subject, there[0])
                         or self.teacher_load.get((teacher, there[0]), 0) >= self.max_per_day(teacher)):
                     break
                 self.put(lesson, *there)
@@ -254,7 +303,8 @@ class Timetable:
 def generate(assignments, teachers, periods, rules=None, seed=1, restarts=4, steps=20000):
     """Build a timetable.
 
-    assignments: [{section_id, subject, teacher_id, per_week}]
+    assignments: [{section_id, subject, teacher_id, per_week, and optionally days: the days it may be on (0-4),
+        days_must: True when it may be on no other day, False when those days are only filled first}]
     teachers: {teacher_id: {"blocked": {(day, period)}, "max_per_day": int or None, "max_gap": int or None}}
     periods: how many teaching periods a day has.
     Returns {"slots", "unplaced": [{section_id, subject, teacher_id}], "cost", "problems"}. The best of
@@ -304,6 +354,9 @@ def check(slots, assignments, teachers, periods, rules=None):
         if table.blocked(teacher, day, period):
             problems.append({"kind": "teacher_blocked", "teacher_id": teacher, "day": day, "period": period,
                              "message": "A teacher is placed in a period they cannot teach."})
+        if not table.day_allowed(section, subject, day):
+            problems.append({"kind": "wrong_day", "section_id": section, "subject": subject, "day": day, "period": period,
+                             "message": f"{subject} is on a day it is not allowed on."})
     placed = {}
     by_teacher_day = {}
     by_section_day = {}
@@ -325,12 +378,12 @@ def check(slots, assignments, teachers, periods, rules=None):
             if after - before - 1 > table.max_gap(teacher):
                 problems.append({"kind": "long_gap", "teacher_id": teacher, "day": day,
                                  "message": "A teacher has a long gap between two classes."})
-    limit = table.rules["max_subject_per_day"]
     for (section, day), items in by_section_day.items():
         counts = {}
         for _, subject in items:
             counts[subject] = counts.get(subject, 0) + 1
         for subject, count in counts.items():
+            limit = table.subject_limit(section, subject)
             if count > limit:
                 problems.append({"kind": "too_many_subject", "section_id": section, "day": day, "subject": subject,
                                  "message": f"{subject} is more than {limit} times in one day."})
