@@ -230,6 +230,85 @@ MESSAGES = {
     "Choose two periods.": "Pumili ng dalawang period.",
     "Teacher not found.": "Hindi nahanap ang teacher.",
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
+    # --- Schedule import from Excel ---
+    "A name can be at most {MAX_NAME_LENGTH} characters.":
+        "Ang pangalan ay hanggang {MAX_NAME_LENGTH} na characters lang.",
+    "A period is {PERIOD_MINUTES} minutes. The minutes in this row are not used.":
+        "{PERIOD_MINUTES} minutes ang isang period. Hindi ginamit ang minutes sa row na ito.",
+    "A subject can be at most {MAX_SHORT_LENGTH} characters. Use a shorter name.":
+        "Ang subject ay hanggang {MAX_SHORT_LENGTH} na characters lang. Gumamit ng mas maikling pangalan.",
+    "Choose Must or Prefer.":
+        "Pumili ng Must o Prefer.",
+    "Grade, strand and room can be at most {MAX_SHORT_LENGTH} characters.":
+        "Ang grade, strand at room ay hanggang {MAX_SHORT_LENGTH} na characters lang.",
+    "Most periods a day and longest gap must be whole numbers up to {PERIODS}.":
+        "Dapat buong numero hanggang {PERIODS} ang pinakamaraming period sa isang araw at pinakamahabang gap.",
+    "MyGuro has {PERIODS} periods a day, but {value} are listed.":
+        "{PERIODS} ang period ng MyGuro sa isang araw, pero {value} ang nakalista.",
+    "Sessions a week must be a whole number from 1 to {MAX_PER_WEEK}.":
+        "Dapat buong numero mula 1 hanggang {MAX_PER_WEEK} ang sessions sa isang linggo.",
+    "The file has no \"{title}\" sheet. Download the form and fill it in.":
+        "Walang \"{title}\" na sheet ang file. I-download ang form at sagutan ito.",
+    "The number of sections is {value} but {value2} are listed.":
+        "{value} ang bilang ng section pero {value2} ang nakalista.",
+    "The sheet \"{title}\" does not have the columns of the form. Download the form again and copy your rows into it.":
+        "Wala sa sheet na \"{title}\" ang mga column ng form. I-download ulit ang form at kopyahin doon ang mga row mo.",
+    "The sheet \"{title}\" has more than {MAX_SHEET_ROWS} rows.":
+        "Mahigit {MAX_SHEET_ROWS} ang row ng sheet na \"{title}\".",
+    "The username {username} is used twice.":
+        "Dalawang beses ginamit ang username na {username}.",
+    "There are no sections of that grade.":
+        "Walang section sa grade na iyon.",
+    "There are no sections.":
+        "Walang mga section.",
+    "There are no subjects.":
+        "Walang mga subject.",
+    "There is no active teacher account with the username {username}.":
+        "Walang active na teacher account na may username na {username}.",
+    "This period is {start} to {end} in MyGuro. Other class hours are not available yet.":
+        "{start} hanggang {end} ang period na ito sa MyGuro. Hindi pa available ang ibang oras ng klase.",
+    "This sheet is not read. Use Teacher limits or Section rules.":
+        "Hindi binabasa ang sheet na ito. Gamitin ang Teacher limits o Section rules.",
+    "Write the days like Mon, Tue, Wed or Mon to Wed.":
+        "Isulat ang mga araw nang ganito: Mon, Tue, Wed o Mon to Wed.",
+    "Write the section name.":
+        "Isulat ang pangalan ng section.",
+    "Write the section or strand and the subject.":
+        "Isulat ang section o strand at ang subject.",
+    "Write the subject.":
+        "Isulat ang subject.",
+    "Write the teacher's name.":
+        "Isulat ang pangalan ng teacher.",
+    "Write which sections.":
+        "Isulat kung aling mga section.",
+    "{name} already has a rule for {subject}.":
+        "May rule na ang {name} para sa {subject}.",
+    "{name} already has {subject}, with {value}.":
+        "May {subject} na ang {name}, kay {value}.",
+    "{name} has {total} periods a week but only {MAX_PER_WEEK} fit.":
+        "May {total} na period sa isang linggo ang {name} pero {MAX_PER_WEEK} lang ang kasya.",
+    "{name} has {total} periods a week to teach but can only teach {room}.":
+        "May {total} na period sa isang linggo na ituturo si {name} pero {room} lang ang kaya niya.",
+    "{name} is not in the Sections sheet.":
+        "Wala ang {name} sa Sections sheet.",
+    "{name} is not in the Teaching load sheet.":
+        "Wala si {name} sa Teaching load sheet.",
+    "{name} is written twice.":
+        "Dalawang beses nakasulat ang {name}.",
+    "{name} takes {subject}, but no teacher has it in the Teaching load sheet.":
+        "May {subject} ang {name}, pero walang teacher nito sa Teaching load sheet.",
+    "{subject} is not in the subjects of {name} in the Sections sheet.":
+        "Wala ang {subject} sa mga subject ng {name} sa Sections sheet.",
+    "{target} does not have {subject}.":
+        "Walang {subject} ang {target}.",
+    "{target} is not a section or a strand in the Sections sheet.":
+        "Hindi section o strand sa Sections sheet ang {target}.",
+    "{value} of {value2} needs {value3} periods on its days, but {name} can only teach {room} then.":
+        "Kailangan ng {value} ng {value2} ng {value3} na period sa mga araw nito, pero {room} lang ang kayang ituro ni {name} sa mga iyon.",
+    "{value}: write period numbers from 1 to {PERIODS}, such as 6 or 4-6, or All.":
+        "{value}: magsulat ng numero ng period mula 1 hanggang {PERIODS}, gaya ng 6 o 4-6, o All.",
+    "{other} and {name} look alike. Check if they are the same.":
+        "Magkahawig ang {other} at {name}. I-check kung iisa lang sila.",
     # --- Log, chat, others ---
     "Choose day, category or role.": "Pumili ng araw, category o role.",
     "Unknown category.": "Hindi kilalang category.",

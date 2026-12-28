@@ -1,0 +1,226 @@
+"""The schedule generator's Excel file: reading an uploaded one, and making the blank form or a filled copy.
+
+Only the reading and writing is here; what the rows mean is in domain/schedule_import.py.
+"""
+
+import io
+import re
+import zipfile
+from datetime import time
+
+from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.worksheet.datavalidation import DataValidation
+
+from myguro.config import GENERATED_BY
+from myguro.domain.schedule import BREAK_AFTER, DAY_NAMES, PERIOD_TIMES
+from myguro.domain.schedule_import import MAX_PER_WEEK, PERIOD_MINUTES, PERIODS
+from myguro.errors import ValidationError
+from myguro.imports import cell_text
+
+MAX_SHEET_ROWS = 1000
+HEADER_SEARCH_ROWS = 10  # the title and a note are above the column names
+
+# key -> (sheet title, needed, note, [(column name, field, width)]). The reader finds a column by its name.
+SHEETS = {
+    "load": ("1. Teaching load", True,
+             "One row per teacher and subject. If a teacher has more than one subject, use the next rows; the name can be "
+             "left blank there. Sessions a week = how many times ONE section meets for that subject. "
+             "For every section you can write ALL GRADE 12 SECTIONS.",
+             [("Teacher", "teacher", 28), ("Subject", "subject", 28), ("Grade", "grade", 9),
+              ("Number of sections", "count", 12), ("Sessions a week (per section)", "per_week", 16),
+              ("Minutes per session", "minutes", 12), ("Total sessions a week", None, 13),
+              ("Which sections", "sections", 58)]),
+    "sections": ("2. Sections", True,
+                 "One row per section. List ALL the subjects the section takes, with a comma between them, spelled as in "
+                 "the Teaching load sheet.",
+                 [("Section", "section", 24), ("Grade", "grade", 9), ("Strand", "strand", 14), ("Room", "room", 12),
+                  ("Adviser", "adviser", 30), ("Subjects (separate with commas)", "subjects", 62)]),
+    "hours": ("3. Class hours", False,
+              "The periods MyGuro uses now. Other class hours are not available yet.",
+              [("Grade", "grade", 11), ("Days", "days", 18), ("Period or break", "period", 24),
+               ("Start time", "start", 14), ("End time", "end", 14), ("Notes", None, 40)]),
+    "limits": ("4. Teacher limits", False,
+               "One row per teacher with a limit. Under each day, write the period numbers they CANNOT teach: 6, or 4-6, or "
+               "1, 2, or All. The MyGuro username lets the teacher see their own schedule.",
+               [("Teacher", "teacher", 28), *((f"Cannot teach {day}", f"day{index}", 13) for index, day in enumerate(DAY_NAMES)),
+                ("Most periods a day (if any)", "max_per_day", 14), ("Longest gap in periods (if any)", "max_gap", 14),
+                ("MyGuro username (if any)", "username", 20)]),
+    "rules": ("5. Section rules", False,
+              "Only for subjects that belong on certain days. Must = on no other day. Prefer = those days are filled first, "
+              "then the other days. A rule for a section wins over a rule for its strand.",
+              [("Section or strand", "target", 34), ("Subject", "subject", 30), ("Days", "days", 22),
+               ("Must or Prefer", "mode", 14)]),
+}
+README_SHEET = "Read first"
+
+
+def titles():
+    return {key: sheet[0] for key, sheet in SHEETS.items()}
+
+
+# --- reading -----------------------------------------------------------------------------------------
+
+def plain_title(title):
+    """"1. Teaching load" -> "teaching load", so a renumbered sheet is still found."""
+    return re.sub(r"^\s*\d+\s*\.?\s*", "", title).strip().lower()
+
+
+def read_schedule_file(content):
+    """({sheet key: [(row number, {field: text})]}, [names of sheets that are not read]) from an .xlsx file (bytes)."""
+    try:
+        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError):
+        raise ValidationError("This is not an Excel .xlsx file. In Excel, use Save As → "
+                              "Excel Workbook (.xlsx).") from None
+    pages = {plain_title(page.title): page for page in workbook.worksheets}
+    rows = {}
+    for key, (title, needed, _, columns) in SHEETS.items():
+        page = pages.pop(plain_title(title), None)
+        if page is None:
+            if needed:
+                raise ValidationError(f'The file has no "{title}" sheet. Download the form and fill it in.')
+            rows[key] = []
+            continue
+        rows[key] = read_sheet(page, title, columns)
+    pages.pop(plain_title(README_SHEET), None)
+    ignored = [page.title for page in pages.values() if any(any(row) for row in page.iter_rows(max_row=20, values_only=True))]
+    workbook.close()
+    return rows, ignored
+
+
+def read_sheet(page, title, columns):
+    """The filled rows under the column names. A missing column is refused, so nothing is skipped quietly."""
+    wanted = {name.lower(): field for name, field, _ in columns if field}
+    fields, records = None, []
+    for number, values in enumerate(page.iter_rows(values_only=True), start=1):
+        texts = [cell_text(value) for value in values]
+        if fields is None:
+            found = [wanted.get(" ".join(text.lower().split())) for text in texts]
+            if set(wanted.values()) <= set(found):
+                fields = found
+            elif number >= HEADER_SEARCH_ROWS:
+                break
+            continue
+        record = {field: "" for field in wanted.values()}
+        record.update({field: text for field, text in zip(fields, texts) if field})
+        if any(record.values()):
+            records.append((number, record))
+            if len(records) > MAX_SHEET_ROWS:
+                raise ValidationError(f'The sheet "{title}" has more than {MAX_SHEET_ROWS} rows.')
+    if fields is None:
+        raise ValidationError(f'The sheet "{title}" does not have the columns of the form. Download the form again and copy '
+                              "your rows into it.")
+    return records
+
+
+# --- writing -----------------------------------------------------------------------------------------
+
+FONT = "Arial"
+HEAD = PatternFill("solid", fgColor="1F4E78")
+INPUT = PatternFill("solid", fgColor="FFFBE6")
+EXAMPLE = PatternFill("solid", fgColor="E7E6E6")
+LINE = Side(style="thin", color="BFBFBF")
+BOX = Border(left=LINE, right=LINE, top=LINE, bottom=LINE)
+CENTRED = {"grade", "count", "per_week", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", None,
+           *(f"day{day}" for day in range(len(DAY_NAMES)))}
+SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20}
+
+EXAMPLES = {
+    "load": [{"teacher": "DELA CRUZ (example)", "subject": "PHILO", "grade": 12, "count": 2, "per_week": 5,
+              "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A, 12-SAMPLE B"},
+             {"subject": "CPAR", "grade": 12, "count": 1, "per_week": 4, "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A"}],
+    "sections": [{"section": "12-SAMPLE A (example)", "grade": 12, "strand": "HUMSS", "room": "101",
+                  "adviser": "DELA CRUZ, JUAN", "subjects": "PHILO, CPAR"}],
+    "limits": [{"teacher": "DELA CRUZ (example)", "day0": "6", "day4": "4-6", "max_per_day": 5}],
+    "rules": [{"target": "HUMSS (example)", "subject": "PHILO", "days": "Mon to Wed", "mode": "Must"}],
+}
+
+
+def class_hours():
+    """The rows of the Class hours sheet: MyGuro's periods and the health break."""
+    clock = [tuple(time(*map(int, text.split(":"))) for text in pair) for pair in PERIOD_TIMES]
+    rows = []
+    for index, (start, end) in enumerate(clock):
+        rows.append({"grade": "Both", "days": "Mon to Fri", "period": f"Period {index + 1}", "start": start, "end": end})
+        if index == BREAK_AFTER:
+            rows.append({"grade": "Both", "days": "Mon to Fri", "period": "Break", "start": end, "end": clock[index + 1][0]})
+    return rows
+
+
+def schedule_xlsx_bytes(rows=None):
+    """The form to fill in, with example rows; or, given {sheet key: [{field: value}]}, that data in the same form."""
+    workbook = Workbook()
+    readme_sheet(workbook.active)
+    for key, (title, _, note, columns) in SHEETS.items():
+        filled = class_hours() if key == "hours" else (EXAMPLES[key] if rows is None else rows[key])
+        write_sheet(workbook.create_sheet(title), key, title, note, columns, filled, rows is None and key != "hours")
+    for page in workbook.worksheets:
+        page.oddFooter.center.text = GENERATED_BY
+    output = io.BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def readme_sheet(page):
+    page.title = README_SHEET
+    page.column_dimensions["A"].width = 100
+    lines = ["Class schedule form", "",
+             "Fill in the numbered sheets, then upload this file on the Schedule page (Import from Excel).",
+             "Write in the light yellow cells. You can add more rows. Keep the column names and the sheet names.",
+             "Rows marked (example) are skipped. You can delete them.",
+             "Spell each subject, section and teacher the same way on every sheet (capitals do not matter).",
+             "Teacher limits and Section rules can be left empty.",
+             "Importing replaces all the sections, teachers, subjects and the timetable on the Schedule page.",
+             "", GENERATED_BY]
+    for number, line in enumerate(lines, start=1):
+        cell = page.cell(number, 1, line)
+        cell.font = Font(name=FONT, size=16 if number == 1 else 10, bold=number == 1)
+        cell.alignment = Alignment(wrap_text=True, vertical="center")
+
+
+def write_sheet(page, key, title, note, columns, filled, examples):
+    page["A1"], page["A2"] = title, note
+    page["A1"].font, page["A2"].font = Font(name=FONT, size=14, bold=True), Font(name=FONT, size=10)
+    page["A2"].alignment = Alignment(wrap_text=True, vertical="top")
+    page.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(columns))
+    page.row_dimensions[2].height, page.row_dimensions[4].height = 44, 44
+    for index, (name, _, width) in enumerate(columns, start=1):
+        cell = page.cell(4, index, name)
+        cell.font, cell.fill, cell.border = Font(name=FONT, size=10, bold=True, color="FFFFFF"), HEAD, BOX
+        cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
+        page.column_dimensions[cell.column_letter].width = width
+    last = 4 + len(filled) + SPARE_ROWS[key]
+    for number in range(5, last + 1):
+        row = filled[number - 5] if number - 5 < len(filled) else {}
+        for index, (_, field, _) in enumerate(columns, start=1):
+            cell = page.cell(number, index, row.get(field) if field else None)
+            if isinstance(cell.value, str):
+                cell.data_type = "s"  # a name that starts with "=" stays text, it is never a formula
+            if isinstance(cell.value, time):
+                cell.number_format = "h:mm AM/PM"
+            cell.border, cell.fill = BOX, EXAMPLE if row and examples else INPUT
+            cell.font = Font(name=FONT, size=10, italic=bool(row and examples))
+            cell.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center" if field in CENTRED else None)
+        if key == "load":  # the total counts itself; it is not read back
+            page.cell(number, 7).value = f'=IF(OR(D{number}="",E{number}=""),"",D{number}*E{number})'
+            page.cell(number, 7).fill = PatternFill()
+    if key == "load":
+        add_check(page, f"D5:D{last}", type="whole", operator="between", formula1="1", formula2="100")
+        add_check(page, f"E5:E{last}", type="whole", operator="between", formula1="1", formula2=str(MAX_PER_WEEK))
+    elif key == "limits":
+        add_check(page, f"G5:G{last}", type="whole", operator="between", formula1="1", formula2=str(PERIODS))
+        add_check(page, f"H5:H{last}", type="whole", operator="between", formula1="0", formula2=str(PERIODS))
+    elif key == "rules":
+        add_check(page, f"D5:D{last}", type="list", formula1='"Must,Prefer"')
+    page.freeze_panes = "A5"
+    page.print_title_rows = "4:4"
+    page.page_setup.orientation, page.page_setup.paperSize = "landscape", 9  # A4
+    page.page_setup.fitToWidth, page.page_setup.fitToHeight = 1, 0
+    page.sheet_properties.pageSetUpPr.fitToPage = True
+
+
+def add_check(page, cells, **rule):
+    check = DataValidation(allow_blank=True, showErrorMessage=True, **rule)
+    page.add_data_validation(check)
+    check.add(cells)
