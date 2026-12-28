@@ -68,6 +68,11 @@
   <div class="card mb-3">
     <div class="card-header fw-semibold">{{ _("4. Rules") }}</div>
     <form id="rules-form" class="card-body" novalidate>
+      <div class="form-check form-switch mb-3">
+        <input id="rule-no-gaps" type="checkbox" role="switch" class="form-check-input" aria-describedby="rule-no-gaps-help">
+        <label for="rule-no-gaps" class="form-check-label">{{ _("No gaps for students (strict)") }}</label>
+        <div id="rule-no-gaps-help" class="form-text">{{ _("A section never has a free period between two classes. A build or a swap that leaves one is refused.") }}</div>
+      </div>
       <div class="row g-3">
         <div class="col-sm-6">
           <label for="rule-gap" class="form-label">{{ _("Longest gap in a teacher's day (periods)") }}</label>

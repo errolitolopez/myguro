@@ -12,6 +12,7 @@ MAX_GAP_KEY = "schedule_max_gap"
 MAX_PER_DAY_KEY = "schedule_max_per_day"
 # A swap that breaks one of these is refused; the other broken rules are only warned about.
 HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day", "wrong_period")
+NO_GAPS_KEY = "schedule_no_student_gaps"
 
 
 MAX_MOVES = 100  # unsaved moves in the side by side window
@@ -42,15 +43,24 @@ class ScheduleService(Service):
     # --- the school's rules --------------------------------------------------------------------
 
     def rules(self):
-        """{"max_gap", "max_per_day"} as the admin set them (the defaults until then)."""
+        """{"max_gap", "max_per_day", "no_student_gaps"} as the admin set them (the defaults until then)."""
         saved_gap = self.settings.get(MAX_GAP_KEY)
         saved_day = self.settings.get(MAX_PER_DAY_KEY)
         return {"max_gap": int(saved_gap) if saved_gap not in (None, "") else DEFAULT_RULES["max_gap"],
-                "max_per_day": int(saved_day) if saved_day not in (None, "") else None}
+                "max_per_day": int(saved_day) if saved_day not in (None, "") else None,
+                "no_student_gaps": self.settings.get(NO_GAPS_KEY) != "0"}  # on until the admin turns it off
+
+    def hard_kinds(self):
+        """The broken rules that a change by hand may not add."""
+        return (*HARD_KINDS, "hole") if self.rules()["no_student_gaps"] else HARD_KINDS
 
     def set_rules(self, data):
         gap = clean_whole(data.get("max_gap"), "Longest gap", 0, len(PERIOD_TIMES))
         per_day = clean_whole(data.get("max_per_day"), "Most periods a day", 1, len(PERIOD_TIMES), required=False)
+        no_gaps = data.get("no_student_gaps", self.rules()["no_student_gaps"])
+        if not isinstance(no_gaps, bool):
+            raise ValidationError("Choose if students may have gaps.")
+        self.settings.set(NO_GAPS_KEY, "1" if no_gaps else "0")
         self.settings.set(MAX_GAP_KEY, str(gap))
         self.settings.set(MAX_PER_DAY_KEY, "" if per_day is None else str(per_day))
         self.log("schedule.rules_changed", "settings", "Changed the schedule rules.")
@@ -260,7 +270,12 @@ class ScheduleService(Service):
             self.schedule.set_times(assignment_id, item["days"], item["days_must"], item["periods"])
         self.log("schedule.imported", "settings", f"Imported the schedule from Excel: {len(section_ids)} sections, "
                  f"{len(teacher_ids)} teachers.")
-        answer["built"] = self.generate()  # commits, so the data and its timetable are saved together
+        try:
+            answer["built"] = self.generate()  # commits, so the data and its timetable are saved together
+        except ValidationError as error:  # no timetable without gaps: keep the data, so the admin can change it
+            self.settings.set(PUBLISHED_KEY, "0")
+            self.commit()
+            answer["built"] = {"placed": 0, "unplaced": [], "problems": [say(error.message)]}
         return answer
 
     def keep_links(self, teachers, active):
@@ -314,6 +329,7 @@ class ScheduleService(Service):
 
     def generate(self, data=None):
         """Build a new timetable from the data and the rules, replacing the old one (it becomes unpublished).
+        When students may have no gaps and none without gaps is found, it is refused and the old one stays.
         Returns the lessons that could not be placed and any problem with the data."""
         assignments, teachers = self.engine_input()
         if not assignments:
@@ -322,6 +338,10 @@ class ScheduleService(Service):
         if seed is None:
             seed = random.randrange(1, 10**6)
         result = generate(assignments, teachers, len(PERIOD_TIMES), self.rules(), seed=seed)
+        if self.rules()["no_student_gaps"] and result["gaps"]:
+            where = ", ".join(sorted({self.schedule.section(section_id)["name"] for section_id, _ in result["gaps"]}))
+            raise ValidationError(f"No timetable without gaps was found, so nothing was changed. Still with a gap: {where}. "
+                                  "Build again, or loosen the days, periods or teacher limits.")
         self.schedule.replace_slots(result["slots"])
         self.settings.set(PUBLISHED_KEY, "0")
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
@@ -366,7 +386,7 @@ class ScheduleService(Service):
         after = check(others + moved, assignments, teachers, len(PERIOD_TIMES), self.rules())
         known = {self.problem_key(problem) for problem in before}
         new = [problem for problem in after if self.problem_key(problem) not in known]
-        refused = [problem for problem in new if problem["kind"] in HARD_KINDS]
+        refused = [problem for problem in new if problem["kind"] in self.hard_kinds()]
         if refused:
             raise ValidationError(self.describe(refused[0], names))
         self.schedule.replace_slots(others + moved)
@@ -397,7 +417,7 @@ class ScheduleService(Service):
         known = {self.problem_key(p) for p in check(saved, assignments, teachers, len(PERIOD_TIMES), self.rules())}
         new = [p for p in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())
                if self.problem_key(p) not in known]
-        hard = [p for p in new if p["kind"] in HARD_KINDS]
+        hard = [p for p in new if p["kind"] in self.hard_kinds()]
         save = data.get("save") is True
         if save:
             if hard:
@@ -411,7 +431,7 @@ class ScheduleService(Service):
         clashes = {(p.get("teacher_id"), p["day"], p["period"]) for p in hard if "period" in p}
         return {"grids": [self.draft_grid(view, slots, saved, clashes) for view in views], "saved": save,
                 "problems": [self.describe(p, names) for p in hard],
-                "warnings": [self.describe(p, names) for p in new if p["kind"] not in HARD_KINDS]}
+                "warnings": [self.describe(p, names) for p in new if p["kind"] not in self.hard_kinds()]}
 
     def view_slots(self, view, slots):
         """{(day, period): slot} of a timetable, "s:3" (a section) or "t:5" (a teacher)."""

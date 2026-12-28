@@ -85,6 +85,7 @@ function renderAll() {
   renderAssignmentSection();
   renderAssignments();
   byId("rule-gap").value = data.rules.max_gap;
+  byId("rule-no-gaps").checked = data.rules.no_student_gaps;
   byId("rule-day").value = data.rules.max_per_day === null ? "" : data.rules.max_per_day;
   renderViewSelect();
 }
@@ -431,7 +432,8 @@ byId("rules-form").addEventListener("submit", (event) => {
   run(byId("rules-button"), async () => {
     const day = byId("rule-day").value;
     const answer = await send("/api/schedule/rules", "PUT",
-      { max_gap: byId("rule-gap").value === "" ? null : Number(byId("rule-gap").value), max_per_day: day === "" ? null : Number(day) },
+      { max_gap: byId("rule-gap").value === "" ? null : Number(byId("rule-gap").value), max_per_day: day === "" ? null : Number(day),
+        no_student_gaps: byId("rule-no-gaps").checked },
       "schedule-error");
     if (answer) showResult(t("Rules saved. Build the schedule again to use them."));
   });

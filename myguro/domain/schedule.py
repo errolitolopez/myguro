@@ -20,6 +20,7 @@ BREAK_AFTER = 2  # the index of the period the health break follows
 DEFAULT_RULES = {
     "max_gap": 2,           # longest idle stretch (in periods) a teacher may have between two classes of a day
     "max_per_day": None,    # most periods a teacher teaches in a day; None = every period of the day
+    "no_student_gaps": False,  # True: a section must have no free period between two lessons
     "max_subject_per_day": 2,  # most periods of one subject a section has in a day (more for a long subject)
 }
 
@@ -27,6 +28,8 @@ DEFAULT_RULES = {
 LONG_GAP_PENALTY = 1000   # per idle period beyond max_gap
 GAP_PENALTY = 10          # per idle period between a teacher's classes
 HOLE_PENALTY = 60         # per free period in a section's day that has a lesson after it
+STRICT_HOLE_PENALTY = 1000  # the same between two lessons, when no_student_gaps is on
+STRICT_TRIES = 20         # most tries to find a timetable without gaps, when no_student_gaps is on
 TOO_MANY_PENALTY = 500    # per period over max_subject_per_day
 SPLIT_PENALTY = 40        # per break in a subject's periods of one day (they should be back to back)
 OFF_DAY_PENALTY = 200     # per period of a subject outside the days it prefers
@@ -178,7 +181,8 @@ class Timetable:
             if lesson is None:
                 free += 1
                 continue
-            cost += free * HOLE_PENALTY  # every free period before this lesson is a hole
+            # Every free period before this lesson is a hole; before the first lesson it is only a late start
+            cost += free * (STRICT_HOLE_PENALTY if where and self.rules["no_student_gaps"] else HOLE_PENALTY)
             free = 0
             subject = self.lessons[lesson][1]
             counts[subject] = counts.get(subject, 0) + 1
@@ -351,6 +355,16 @@ class Timetable:
                 if lesson is not None:
                     self.put(lesson, *here)
 
+    def gap_days(self):
+        """[(section, day)] where a section has a free period between two lessons."""
+        found = []
+        for section in self.sections:
+            for day in range(DAYS):
+                used = [period for period in range(self.periods) if self.grid[section][day][period] is not None]
+                if used and used[-1] - used[0] + 1 != len(used):
+                    found.append((section, day))
+        return found
+
     def slots(self):
         return [(section, day, period, self.lessons[lesson][1], self.lessons[lesson][2])
                 for section in self.sections for day in range(DAYS) for period in range(self.periods)
@@ -367,11 +381,16 @@ def generate(assignments, teachers, periods, rules=None, seed=1, restarts=4, ste
     teachers: {teacher_id: {"blocked": {(day, period)}, "max_per_day": int or None, "max_gap": int or None}}
     periods: how many teaching periods a day has.
     Returns {"slots", "unplaced": [{section_id, subject, teacher_id}], "cost", "problems"}. The best of
-    `restarts` tries is kept: the one that placed the most lessons, then the cheapest.
+    `restarts` tries is kept: the one that placed the most lessons, then the cheapest. With the rule no_student_gaps,
+    fewer gaps come before the cost, and it tries up to STRICT_TRIES times until there are none; "gaps" lists the
+    (section_id, day) that still have one.
     """
+    strict = bool((rules or {}).get("no_student_gaps"))
     problems = check_inputs(assignments, teachers, periods)
     best = None
-    for attempt in range(restarts):
+    for attempt in range(max(restarts, STRICT_TRIES) if strict else restarts):
+        if strict and attempt >= restarts and not best[1]:
+            break  # the usual tries are done and there is one without gaps
         rng = random.Random(seed * 1000 + attempt)
         # The first placement is quick, so try again (up to 40 times) until every lesson has a slot
         table, left = None, None
@@ -383,16 +402,17 @@ def generate(assignments, teachers, periods, rules=None, seed=1, restarts=4, ste
             if not left:
                 break
         table.improve(rng, steps)
-        result = (len(left), table.total_cost(), attempt, table, left)
-        if best is None or result[:2] < best[:2]:
+        result = (len(left), len(table.gap_days()) if strict else 0, table.total_cost(), attempt, table, left)
+        if best is None or result[:3] < best[:3]:
             best = result
-        if not left and result[1] == 0:
+        if not left and result[2] == 0:
             break
-    _, cost, _, table, left = best
+    _, _, cost, _, table, left = best
     return {
         "slots": table.slots(),
         "unplaced": [{"section_id": table.lessons[n][0], "subject": table.lessons[n][1],
                       "teacher_id": table.lessons[n][2]} for n in left],
+        "gaps": table.gap_days(),
         "cost": cost,
         "problems": problems,
     }

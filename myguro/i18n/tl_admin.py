@@ -372,6 +372,9 @@ ADMIN = {
     "Any": "Kahit ilan",
     "Any period": "Kahit anong period",
     "{days} first": "{days} muna",
+    "No gaps for students (strict)": "Walang gap para sa mga student (mahigpit)",
+    "A section never has a free period between two classes. A build or a swap that leaves one is refused.":
+        "Walang libreng period ang section sa pagitan ng dalawang class. Hindi tinatanggap ang build o swap na nag-iiwan nito.",
     "A subject has changes that are not saved. Build without them?": "May subject na may pagbabagong hindi pa naka-save. I-build nang wala ang mga ito?",
     "Other days too, if needed": "Sa ibang araw din, kung kailangan",
     "Only in periods {periods}": "Sa period {periods} lang",

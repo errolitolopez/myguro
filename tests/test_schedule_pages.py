@@ -108,10 +108,10 @@ def test_a_swap_moves_two_periods_and_a_double_booking_is_refused(admin):
     admin.post("/api/schedule/generate", json={"seed": 1})
     grid = admin.get(f"/api/schedule/sections/{one}/grid").get_json()
     cells = [(day, period) for period, row in enumerate(grid["rows"]) for day, cell in enumerate(row) if cell]
-    first, second = cells[0], cells[-1]
+    # The first pair that may be swapped: which one that is depends on the timetable that was built
+    first, second = next((a, b) for a in cells for b in cells if a < b and grid["rows"][a[1]][a[0]] != grid["rows"][b[1]][b[0]]
+                         and admin.post("/api/schedule/swap", json={"section_id": one, "a": a, "b": b}).status_code == 200)
     before = {(d, p): grid["rows"][p][d] for d, p in (first, second)}
-    answer = admin.post("/api/schedule/swap", json={"section_id": one, "a": list(first), "b": list(second)})
-    assert answer.status_code == 200, answer.get_json()
     after = admin.get(f"/api/schedule/sections/{one}/grid").get_json()
     assert after["rows"][second[1]][second[0]] == before[first] and after["rows"][first[1]][first[0]] == before[second]
     # Both periods free is not a swap, and the same period twice is refused
@@ -204,3 +204,30 @@ def test_the_admin_chooses_the_periods_of_a_subject(admin):
     for wrong in ({"periods": [6]}, {"periods": 1}, {"periods": [0], "days": [0, 1]}, {"periods": [0], "per_day": 2}):
         assert put(**wrong) == 400, wrong
     assert put(periods=list(range(6))) == 200
+
+
+def test_students_have_no_gaps_unless_the_admin_allows_them(admin):
+    one, _, t1, *_ = setup(admin)
+    assert admin.get("/api/schedule").get_json()["rules"]["no_student_gaps"] is True
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    assert not [line for line in admin.get("/api/schedule").get_json()["problems"] if "free period" in line]
+
+    def week():
+        return admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+
+    # Moving the first lesson of a day to the last period leaves a gap
+    rows = week()
+    day = next(day for day in range(5) if rows[0][day] and rows[1][day] and not rows[5][day] and not rows[4][day])
+    swap = {"section_id": one, "a": [day, 0], "b": [day, 5]}
+    assert admin.post("/api/schedule/swap", json=swap).status_code == 400
+
+    # A subject only in periods 1 and 3 on one day, with nothing for period 2: impossible, so the timetable stays
+    lonely = add(admin, "sections", name="12-C")
+    admin.put("/api/schedule/assignments", json={"section_id": lonely, "subject": "ART", "teacher_id": t1, "per_week": 2,
+                                                 "per_day": 2, "days": [0], "periods": [0, 2]})
+    refused = admin.post("/api/schedule/generate", json={"seed": 1})
+    assert refused.status_code == 400 and "12-C" in refused.get_json()["error"] and week() == rows
+    rules = {"max_gap": 2, "max_per_day": None, "no_student_gaps": False}
+    assert admin.put("/api/schedule/rules", json=rules).status_code == 200
+    assert admin.get("/api/schedule").get_json()["rules"]["no_student_gaps"] is False
+    assert admin.post("/api/schedule/generate", json={"seed": 1}).status_code == 200
