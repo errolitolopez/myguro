@@ -3,9 +3,8 @@
 // scheduleGrid(grid, makeCell) fills #schedule-head and #schedule-body from the server's grid
 // ({periods: [{label, break_after}], days: [...], rows: [[cell or null x days] per period]}).
 // makeCell(cell, day, period) returns the <td> for one period; a null cell is a free period.
-function scheduleGrid(grid, makeCell) {
-  const head = document.getElementById("schedule-head");
-  const body = document.getElementById("schedule-body");
+// Give head and body (a <thead> and a <tbody>) to fill another table instead.
+function scheduleGrid(grid, makeCell, head = document.getElementById("schedule-head"), body = document.getElementById("schedule-body")) {
   const headRow = document.createElement("tr");
   const corner = document.createElement("th");
   corner.textContent = t("Time");

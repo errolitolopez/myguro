@@ -262,6 +262,7 @@ ADMIN = {
     "Something went wrong.": "May nangyaring mali.",
     "Swapped. These rules are now broken:": "Na-swap. Nasira na ang mga rule na ito:",
     "Take back from teachers": "Bawiin mula sa mga teacher",
+    "Tap Open on a timetable to change it.": "I-tap ang Buksan sa isang timetable para baguhin ito.",
     "Tap two periods to swap them.": "I-tap ang dalawang period para i-swap ang mga ito.",
     "Teacher: {name}": "Teacher: {name}",
     "The timetable breaks these rules:": "Nilalabag ng timetable ang mga rule na ito:",

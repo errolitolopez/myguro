@@ -212,6 +212,13 @@ def api_published():
     return jsonify(published=service().set_published(json_body()))
 
 
+@bp.get("/api/schedule/grids/<by>")
+@role_required_api("admin")
+def api_all_grids(by):
+    """Every timetable at once: by is "sections" or "teachers"."""
+    return jsonify(grids=service().all_grids(by))
+
+
 @bp.get("/api/schedule/sections/<int:section_id>/grid")
 @role_required_api("admin")
 def api_section_grid(section_id):

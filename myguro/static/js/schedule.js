@@ -382,7 +382,9 @@ function renderViewSelect() {
   const keep = select.value;
   const sections = data.sections.map((section) => new Option(t("Section: {name}", { name: section.name }), `s:${section.id}`));
   const teachers = data.teachers.map((teacher) => new Option(t("Teacher: {name}", { name: teacher.name }), `t:${teacher.id}`));
-  select.replaceChildren(new Option(data.built ? t("Choose a section or a teacher") : t("Build the schedule first"), ""), ...sections, ...teachers);
+  const all = data.built ? [new Option(t("All sections"), "all:sections"), new Option(t("All teachers"), "all:teachers")] : [];
+  select.replaceChildren(new Option(data.built ? t("Choose a section or a teacher") : t("Build the schedule first"), ""),
+    ...all, ...sections, ...teachers);
   if ([...select.options].some((option) => option.value === keep)) select.value = keep;
   showTimetable();
 }
@@ -426,18 +428,76 @@ async function tapCell(day, period) {
   await load();
 }
 
+// A section's cell in the view of all: the subject and its teacher, only to look at.
+function plainSectionCell(cell) {
+  const td = el("td");
+  if (cell) td.append(el("div", "fw-semibold", cell.subject), el("div", "text-body-secondary", cell.teacher));
+  return td;
+}
+
+// One timetable of the view of all: its name, an Open button (to swap periods there), and the table.
+function timetableBlock(grid, by) {
+  const block = el("section", "mb-4");
+  const top = el("div", "d-flex justify-content-between align-items-center gap-2 mb-1");
+  const name = el("div");
+  name.append(el("div", "fw-semibold", grid.title), el("div", "small text-body-secondary", grid.details));
+  const open = el("button", "btn btn-sm btn-outline-secondary bi bi-pencil", ` ${t("Open")}`);
+  open.type = "button";
+  open.setAttribute("aria-label", `${t("Open")}: ${grid.title}`);
+  open.addEventListener("click", () => {
+    byId("view-select").value = `${by === "sections" ? "s" : "t"}:${grid.id}`;
+    byId("view-select").dispatchEvent(new Event("change"));
+    byId("view-select").scrollIntoView({ block: "center" });
+  });
+  top.append(name, open);
+  const wrap = el("div", "table-responsive");
+  const table = el("table", "table table-bordered align-middle text-center bg-body small mb-0");
+  const head = el("thead");
+  const body = el("tbody");
+  table.append(head, body);
+  wrap.append(table);
+  scheduleGrid(grid, by === "sections" ? plainSectionCell : teacherCell, head, body);
+  block.append(top, wrap);
+  return block;
+}
+
+async function showAllTimetables(by) {
+  try {
+    const response = await apiFetch(`/api/schedule/grids/${by}`);
+    if (!response) return;
+    const answer = await response.json();
+    if (byId("view-select").value !== `all:${by}`) return; // another view was picked meanwhile
+    if (!response.ok) {
+      showError("schedule-error", answer.error || t("Could not load the timetable."));
+      return;
+    }
+    byId("view-note").textContent = t("Tap Open on a timetable to change it.");
+    byId("schedule-all").replaceChildren(...answer.grids.map((grid) => timetableBlock(grid, by)));
+  } catch {
+    showError("schedule-error", t("Cannot reach the server. Check your connection."));
+  }
+}
+
 async function showTimetable() {
   const value = byId("view-select").value;
+  const all = value.startsWith("all:");
   const table = byId("schedule-table");
-  table.classList.toggle("d-none", !value);
-  byId("view-note").textContent = "";
+  table.classList.toggle("d-none", !value || all);
+  byId("schedule-all").classList.toggle("d-none", !all);
+  byId("schedule-all").replaceChildren();
+  byId("view-note").textContent = all ? t("Loading...") : "";
   if (!value) return;
+  if (all) {
+    await showAllTimetables(value.slice(4));
+    return;
+  }
   const isSection = value.startsWith("s:");
   const url = `/api/schedule/${isSection ? "sections" : "teachers"}/${value.slice(2)}/grid`;
   try {
     const response = await apiFetch(url);
     if (!response) return;
     const grid = await response.json();
+    if (byId("view-select").value !== value) return; // another view was picked meanwhile
     if (!response.ok) {
       showError("schedule-error", grid.error || t("Could not load the timetable."));
       return;

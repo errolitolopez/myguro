@@ -389,6 +389,14 @@ class ScheduleService(Service):
         cells = self.teacher_cells(teacher_id)
         return {"title": teacher["name"], "details": plural_periods(len(cells)), **self.grid(cells)}
 
+    def all_grids(self, by):
+        """The grid of every section (by="sections") or teacher (by="teachers"), each with its id."""
+        if by == "sections":
+            return [{"id": row["id"], **self.section_grid(row["id"])} for row in self.schedule.sections()]
+        if by == "teachers":
+            return [{"id": row["id"], **self.teacher_grid(row["id"])} for row in self.schedule.teachers()]
+        raise NotFoundError("Not found.")
+
     def my_schedule(self):
         """A teacher's own weekly grid, once the admin published it (None-like answer before that)."""
         teacher = self.schedule.teacher_for_user(self.user["id"])

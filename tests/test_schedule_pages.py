@@ -134,3 +134,15 @@ def test_the_schedule_log_never_holds_a_teacher_name(admin):
     admin.post("/api/schedule/generate", json={"seed": 1})
     text = str(admin.get("/api/log?q=schedule&per_page=100").get_json())
     assert "schedule.teacher_added" in text and "Teacher One" not in text and "Teacher Two" not in text
+
+
+def test_all_timetables_at_once_are_the_same_as_each_one(admin, teacher):
+    one, two, *teachers = setup(admin)
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    for by, ids in (("sections", {one, two}), ("teachers", set(teachers))):
+        grids = admin.get(f"/api/schedule/grids/{by}").get_json()["grids"]
+        assert {grid["id"] for grid in grids} == ids
+        for grid in grids:
+            assert admin.get(f"/api/schedule/{by}/{grid.pop('id')}/grid").get_json() == grid
+    assert admin.get("/api/schedule/grids/rooms").status_code == 404
+    assert teacher.get("/api/schedule/grids/sections").status_code == 403
