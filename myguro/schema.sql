@@ -286,6 +286,13 @@ CREATE TABLE IF NOT EXISTS schedule_slots (
     PRIMARY KEY (section_id, day, period)
 );
 
+-- What the Word files of the schedule need: 'details' (the teachers' details, signatories and subject names, as JSON) and
+-- 'letterhead' (a .docx with only the school's header and footer). Teachers are found by name, so a new import keeps them.
+CREATE TABLE IF NOT EXISTS schedule_word (
+    key TEXT PRIMARY KEY,
+    content BLOB NOT NULL
+);
+
 -- The activity log: who did what, newest last. Nothing edits a row; the oldest are deleted when the
 -- log passes MAX_LOG_ENTRIES (domain/log.py), so it cannot grow without end.
 -- The names are copied in as they were at that time, and there are no foreign keys, so renaming

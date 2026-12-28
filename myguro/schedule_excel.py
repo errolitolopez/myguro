@@ -52,11 +52,27 @@ SHEETS = {
               [("Section or strand", "target", 34), ("Subject", "subject", 30), ("Days", "days", 22),
                ("Must or Prefer", "mode", 14)]),
 }
+# The details the Word files need, in a file of their own: uploading it never changes the timetable.
+WORD_SHEETS = {
+    "people": ("1. Teachers", True,
+               "One row per teacher; the first column is the name in the teaching load. Official time: one time for every "
+               "day, or five with a comma between them. Other load: name: minutes, with a ; between them, such as "
+               "Adviser 12-A; Preparation of Teaching & Learning Materials: 600. Empty cells become placeholders.",
+               [("Teacher", "teacher", 18), ("Full name", "name", 30), ("Position", "position", 24),
+                ("C.S. eligibility", "eligibility", 12), ("PRC no.", "prc", 13), ("Years in service", "years", 12),
+                ("Civil service status", "status", 20), ("Employee no.", "employee", 13), ("Official time", "official", 24),
+                ("Other load", "other", 56)]),
+    "items": ("2. Heading and signatories", True,
+              "Keep the first column. The note is a row under the timetable; leave it empty for none.",
+              [("Item", "item", 28), ("Text or name", "text", 60), ("Position", "position", 48)]),
+    "subjects": ("3. Subject names", True, "The full name of each subject. Empty: the short name is used.",
+                 [("Subject", "subject", 32), ("Full name", "name", 66)]),
+}
 README_SHEET = "Read first"
 
 
-def titles():
-    return {key: sheet[0] for key, sheet in SHEETS.items()}
+def titles(sheets=SHEETS):
+    return {key: sheet[0] for key, sheet in sheets.items()}
 
 
 # --- reading -----------------------------------------------------------------------------------------
@@ -66,7 +82,7 @@ def plain_title(title):
     return re.sub(r"^\s*\d+\s*\.?\s*", "", title).strip().lower()
 
 
-def read_schedule_file(content):
+def read_schedule_file(content, sheets=SHEETS):
     """({sheet key: [(row number, {field: text})]}, [names of sheets that are not read]) from an .xlsx file (bytes)."""
     try:
         workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
@@ -75,7 +91,7 @@ def read_schedule_file(content):
                               "Excel Workbook (.xlsx).") from None
     pages = {plain_title(page.title): page for page in workbook.worksheets}
     rows = {}
-    for key, (title, needed, _, columns) in SHEETS.items():
+    for key, (title, needed, _, columns) in sheets.items():
         page = pages.pop(plain_title(title), None)
         if page is None:
             if needed:
@@ -124,7 +140,7 @@ LINE = Side(style="thin", color="BFBFBF")
 BOX = Border(left=LINE, right=LINE, top=LINE, bottom=LINE)
 CENTRED = {"grade", "count", "per_week", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", None,
            *(f"day{day}" for day in range(len(DAY_NAMES)))}
-SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20}
+SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20, "people": 5, "items": 0, "subjects": 5}
 
 EXAMPLES = {
     "load": [{"teacher": "DELA CRUZ (example)", "subject": "PHILO", "grade": 12, "count": 2, "per_week": 5,
@@ -155,6 +171,19 @@ def schedule_xlsx_bytes(rows=None):
     for key, (title, _, note, columns) in SHEETS.items():
         filled = class_hours() if key == "hours" else (EXAMPLES[key] if rows is None else rows[key])
         write_sheet(workbook.create_sheet(title), key, title, note, columns, filled, rows is None and key != "hours")
+    return finished(workbook)
+
+
+def word_details_xlsx_bytes(rows):
+    """The form for the Word files' details, filled with what is saved ({sheet key: [{field: value}]})."""
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    for key, (title, _, note, columns) in WORD_SHEETS.items():
+        write_sheet(workbook.create_sheet(title), key, title, note, columns, rows[key], False)
+    return finished(workbook)
+
+
+def finished(workbook):
     for page in workbook.worksheets:
         page.oddFooter.center.text = GENERATED_BY
     output = io.BytesIO()

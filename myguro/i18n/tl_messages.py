@@ -230,6 +230,17 @@ MESSAGES = {
     "Choose two periods.": "Pumili ng dalawang period.",
     "Teacher not found.": "Hindi nahanap ang teacher.",
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
+    # --- Schedule Word files ---
+    "This Word file has no header, so there is no letterhead to use.":
+        "Walang header ang Word file na ito, kaya walang magagamit na letterhead.",
+    "Choose a Word file (.docx).":
+        "Pumili ng Word file (.docx).",
+    "Write at most {MAX_CELL_LENGTH} characters in a cell.":
+        "Hanggang {MAX_CELL_LENGTH} na characters lang sa isang cell.",
+    "Write one official time, or five with a comma between them.":
+        "Magsulat ng isang official time, o lima na may comma sa pagitan.",
+    "Keep the first column of this sheet as it is in the form.":
+        "Huwag baguhin ang unang column ng sheet na ito.",
     # --- Schedule import from Excel ---
     "A name can be at most {MAX_NAME_LENGTH} characters.":
         "Ang pangalan ay hanggang {MAX_NAME_LENGTH} na characters lang.",

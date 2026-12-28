@@ -14,6 +14,8 @@
     <div class="d-flex flex-wrap gap-2">
       <button type="button" class="btn btn-outline-success bi bi-file-earmark-excel" data-bs-toggle="modal"
               data-bs-target="#schedule-import-modal"> {{ _("Import from Excel") }}</button>
+      <button type="button" class="btn btn-outline-primary bi bi-file-earmark-word" data-bs-toggle="modal"
+              data-bs-target="#schedule-word-modal"> {{ _("Download as Word") }}</button>
       <button id="generate-button" type="button" class="btn btn-success bi bi-magic">{{ _("Build schedule") }}</button>
       <button id="publish-button" type="button" class="btn btn-outline-primary bi bi-send">{{ _("Publish to teachers") }}</button>
     </div>
@@ -26,7 +28,6 @@
       <li>{{ _("This is new and still being tested. Look over the timetable before you publish it.") }}</li>
       <li>{{ _("Building again makes a different timetable and replaces the current one, including your swaps.") }}</li>
       <li>{{ _("There are six periods a day, 6:00 to 11:15. Afternoon periods are not available yet.") }}</li>
-      <li>{{ _("You can not download or print the timetable yet.") }}</li>
       <li>{{ _("Teachers see only their own schedule, and only after you publish. Link each teacher to their account for that.") }}</li>
       <li>{{ _("Tell us what is wrong or missing, such as a rule you need.") }}</li>
     </ul>
@@ -182,6 +183,7 @@
   </div>
 </div>
 {% include "_schedule_import_modal.html" %}
+{% include "_schedule_word_modal.html" %}
 {% endblock %}
 
 {% block scripts %}
@@ -189,4 +191,5 @@
 <script src="{{ url_for('static', filename='js/schedule-grid.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-import.js') }}"></script>
+<script src="{{ url_for('static', filename='js/schedule-word.js') }}"></script>
 {% endblock %}

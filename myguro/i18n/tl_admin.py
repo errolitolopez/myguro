@@ -233,7 +233,6 @@ ADMIN = {
     "There are six periods a day, 6:00 to 11:15. Afternoon periods are not available yet.": "Anim na period sa isang araw, 6:00 hanggang 11:15. Wala pang mga period sa hapon.",
     "This is new and still being tested. Look over the timetable before you publish it.": "Bago ito at sinusubukan pa. Suriin ang timetable bago mo ito ilathala.",
     "Tick the periods this teacher is not available.": "I-tick ang mga period na hindi available ang teacher na ito.",
-    "You can not download or print the timetable yet.": "Hindi mo pa puwedeng i-download o i-print ang timetable.",
     " Check these:": " Suriin ang mga ito:",
     "Account {username}": "Account {username}",
     "Add a section first.": "Magdagdag muna ng section.",
@@ -293,6 +292,33 @@ ADMIN = {
     "Could not load the feedback.": "Hindi na-load ang feedback.",
     "Nobody has given feedback yet.": "Wala pang nagbigay ng feedback.",
     "Nobody rated this yet": "Wala pang nag-rate nito",
+    # --- Schedule Word files window ---
+    "Download as Word":
+        "I-download bilang Word",
+    "Teachers' program":
+        "Program ng mga teacher",
+    "Class program":
+        "Program ng class",
+    "Upload":
+        "I-upload",
+    "Anything missing is a gray placeholder to fill in with Word. For the photo, right-click it and choose Change Picture.":
+        "Gray na placeholder ang anumang kulang, na pupunan sa Word. Para sa litrato, i-right-click ito at piliin ang Change Picture.",
+    "Details (Excel)":
+        "Mga detalye (Excel)",
+    "Letterhead (Word)":
+        "Letterhead (Word)",
+    "Positions, signatories, the term and subject names. This does not change the timetable.":
+        "Mga posisyon, pipirma, term at pangalan ng subject. Hindi nito binabago ang timetable.",
+    "Download the details form":
+        "I-download ang form ng mga detalye",
+    "Any school Word file with the header and footer. Only those are kept, not its text or photos.":
+        "Kahit anong Word file ng school na may header at footer. Iyon lang ang itatago, hindi ang text o mga litrato.",
+    "Saved for {count} of {total} teachers.":
+        "Naka-save para sa {count} sa {total} na teacher.",
+    "Uploaded.":
+        "Na-upload na.",
+    "Not uploaded yet.":
+        "Hindi pa na-upload.",
     # --- Schedule import window ---
     "Import schedule from Excel":
         "I-import ang schedule mula sa Excel",

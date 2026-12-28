@@ -105,6 +105,16 @@ class ScheduleRepository(Repository):
     def delete_assignment(self, assignment_id):
         self.execute("DELETE FROM schedule_assignments WHERE id = ?", (assignment_id,))
 
+    # --- the Word files
+    def word(self, key):
+        """The saved 'details' (text) or 'letterhead' (bytes), or None."""
+        row = self.one("SELECT content FROM schedule_word WHERE key = ?", (key,))
+        return row["content"] if row else None
+
+    def set_word(self, key, content):
+        self.execute("INSERT INTO schedule_word (key, content) VALUES (?, ?) "
+                     "ON CONFLICT (key) DO UPDATE SET content = excluded.content", (key, content))
+
     # --- the built timetable
     def slots(self):
         return self.all("SELECT * FROM schedule_slots ORDER BY section_id, day, period")
