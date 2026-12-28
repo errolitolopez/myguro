@@ -235,7 +235,6 @@ MESSAGES = {
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
     # --- Schedule: days and sessions a day ---
     "Choose the days again.": "Piliin ulit ang mga araw.",
-    "Choose the periods again.": "Piliin ulit ang mga period.",
     "{per_week} periods a week do not fit in the days and periods you chose.":
         "Hindi kasya ang {per_week} na period sa isang linggo sa mga araw at period na pinili mo.",
     "Choose at least {value} periods for {per_day} sessions a day.": "Pumili ng hindi bababa sa {value} period para sa {per_day} session sa isang araw.",
