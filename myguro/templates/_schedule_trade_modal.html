@@ -1,0 +1,41 @@
+<!-- Two timetables side by side: tap a period in each to trade their times. Nothing is saved until Save. -->
+<div class="modal fade" id="schedule-trade-modal" tabindex="-1" aria-labelledby="schedule-trade-title" aria-hidden="true">
+  <div class="modal-dialog modal-fullscreen modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="schedule-trade-title">{{ _("Side by side") }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _("Close") }}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-body-secondary mb-2">{{ _("Tap a class in one table, then a period in the other (or in the same one). They trade times. If the section already has a class at the new time, the two trade places.") }}</p>
+        <div id="trade-error" class="alert alert-danger py-2 d-none" role="alert"></div>
+        <div id="trade-problems" class="alert alert-danger py-2 d-none" role="status">
+          <div class="fw-semibold">{{ _("Fix these before saving") }}</div>
+          <ul id="trade-problem-list" class="small mb-0"></ul>
+        </div>
+        <div id="trade-warnings" class="alert alert-warning py-2 d-none" role="status">
+          <div class="fw-semibold">{{ _("You can save, but these rules would be broken") }}</div>
+          <ul id="trade-warning-list" class="small mb-0"></ul>
+        </div>
+        <div class="row g-3">
+          {% for side, label in (("left", _("First timetable")), ("right", _("Second timetable"))) %}
+          <div class="col-lg-6">
+            <select id="trade-{{ side }}" class="form-select mb-2" aria-label="{{ label }}"></select>
+            <div class="table-responsive">
+              <table class="table table-bordered align-middle text-center bg-body small mb-0">
+                <thead id="trade-{{ side }}-head"></thead>
+                <tbody id="trade-{{ side }}-body"></tbody>
+              </table>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span id="trade-count" class="small text-body-secondary me-auto" role="status"></span>
+        <button id="trade-undo" type="button" class="btn btn-outline-secondary bi bi-arrow-counterclockwise">{{ _("Undo") }}</button>
+        <button id="trade-save" type="button" class="btn btn-success bi bi-check-lg">{{ _("Save") }}</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -88,7 +88,11 @@
     <div class="card-header fw-semibold">{{ _("5. Timetable") }}</div>
     <div class="card-body">
       <label for="view-select" class="form-label">{{ _("Show") }}</label>
-      <select id="view-select" class="form-select mb-2"></select>
+      <div class="d-flex gap-2 mb-2">
+        <select id="view-select" class="form-select"></select>
+        <button id="trade-button" type="button" class="btn btn-outline-primary text-nowrap bi bi-layout-split" data-bs-toggle="modal"
+                data-bs-target="#schedule-trade-modal"> {{ _("Side by side") }}</button>
+      </div>
       <div id="view-note" class="small text-body-secondary mb-2"></div>
       <div id="swap-result" class="alert alert-warning py-2 d-none" role="status"></div>
       <div class="table-responsive">
@@ -186,6 +190,7 @@
 </div>
 {% include "_schedule_import_modal.html" %}
 {% include "_schedule_word_modal.html" %}
+{% include "_schedule_trade_modal.html" %}
 {% endblock %}
 
 {% block scripts %}
@@ -194,4 +199,5 @@
 <script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-import.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-word.js') }}"></script>
+<script src="{{ url_for('static', filename='js/schedule-trade.js') }}"></script>
 {% endblock %}

@@ -21,6 +21,7 @@ KNOWN_DYNAMIC = {
     ("myguro/domain/docx_import.py", "failure.message.removeprefix('Question: ')"),  # the messages of clean_question (listed)
     # The maintenance note: the admin's own words (shown as written) or the default text, which has its own entry
     ("myguro/web/maintenance.py", "message"),
+    ("myguro/services/schedule.py", "self.describe(hard[0], names)"),
     ("myguro/services/schedule.py", "self.describe(refused[0], names)"),  # the schedule's own problem texts
 }
 

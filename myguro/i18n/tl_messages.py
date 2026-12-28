@@ -233,6 +233,15 @@ MESSAGES = {
     "Choose two periods.": "Pumili ng dalawang period.",
     "Teacher not found.": "Hindi nahanap ang teacher.",
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
+    # --- Schedule side by side ---
+    "Choose the periods again.":
+        "Piliin ulit ang mga period.",
+    "There is nothing to save.":
+        "Walang ise-save.",
+    "Choose a section or a teacher.":
+        "Pumili ng section o teacher.",
+    "Both are at the same time. Choose two different times.":
+        "Pareho ang oras ng dalawa. Pumili ng dalawang magkaibang oras.",
     # --- Schedule Word files ---
     "This Word file has no header, so there is no letterhead to use.":
         "Walang header ang Word file na ito, kaya walang magagamit na letterhead.",

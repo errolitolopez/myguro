@@ -14,6 +14,9 @@ MAX_PER_DAY_KEY = "schedule_max_per_day"
 HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day")
 
 
+MAX_MOVES = 100  # unsaved moves in the side by side window
+
+
 def days_of(row):
     """The days in an assignment's row, "0,1,2" -> [0, 1, 2]."""
     return [int(day) for day in row["days"].split(",") if day]
@@ -345,6 +348,84 @@ class ScheduleService(Service):
         self.commit()
         return {"warnings": [self.describe(problem, names) for problem in new]}
 
+    # --- trading times between two timetables ---------------------------------------------------------
+
+    def trade(self, data):
+        """Try a list of moves on the saved timetable, and save them when data["save"] is true.
+
+        moves: [{"a": {"view", "day", "period"}, "b": {...}}] in the order they were made; a view is "s:<section id>" or
+        "t:<teacher id>". The class in each tapped cell goes to the other cell's time. When its section already has a
+        class then, the two trade places. A free cell only gives its time.
+        views: the timetables to send back. Returns {"grids", "problems", "warnings", "saved"}: problems (a teacher in
+        two places, ...) stop the save, so a few moves can pass through a clash on the way to a good timetable."""
+        moves, views = data.get("moves"), data.get("views") or []
+        if not isinstance(moves, list) or len(moves) > MAX_MOVES or not isinstance(views, list) or len(views) > 2:
+            raise ValidationError("Choose the periods again.")
+        saved = self.current_slots()
+        slots = saved
+        for move in moves:
+            slots = self.moved(slots, move)
+        assignments, teachers = self.engine_input()
+        names = {row["id"]: row["name"] for row in self.schedule.teachers()}
+        known = {self.problem_key(p) for p in check(saved, assignments, teachers, len(PERIOD_TIMES), self.rules())}
+        new = [p for p in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())
+               if self.problem_key(p) not in known]
+        hard = [p for p in new if p["kind"] in HARD_KINDS]
+        save = data.get("save") is True
+        if save:
+            if hard:
+                raise ValidationError(self.describe(hard[0], names))
+            if not moves:
+                raise ValidationError("There is nothing to save.")
+            self.schedule.replace_slots(slots)
+            self.log("schedule.traded", "settings", f"Moved classes in the schedule by hand ({len(moves)} changes).")
+            self.commit()
+            saved = slots
+        clashes = {(p.get("teacher_id"), p["day"], p["period"]) for p in hard if "period" in p}
+        return {"grids": [self.draft_grid(view, slots, saved, clashes) for view in views], "saved": save,
+                "problems": [self.describe(p, names) for p in hard],
+                "warnings": [self.describe(p, names) for p in new if p["kind"] not in HARD_KINDS]}
+
+    def view_slots(self, view, slots):
+        """{(day, period): slot} of a timetable, "s:3" (a section) or "t:5" (a teacher)."""
+        kind, _, number = view.partition(":") if isinstance(view, str) else ("", "", "")
+        if kind not in ("s", "t") or not number.isdecimal():
+            raise ValidationError("Choose a section or a teacher.")
+        (self.require_section if kind == "s" else self.require_teacher)(int(number))
+        return {(slot[1], slot[2]): slot for slot in slots if slot[0 if kind == "s" else 4] == int(number)}
+
+    def moved(self, slots, move):
+        """The slots after one move of trade()."""
+        times, sections = [], set()
+        for key in ("a", "b"):
+            cell = move.get(key) if isinstance(move, dict) else None
+            if not isinstance(cell, dict):
+                raise ValidationError("Choose two periods.")
+            time = (clean_whole(cell.get("day"), "Day", 0, DAYS - 1),
+                    clean_whole(cell.get("period"), "Period", 0, len(PERIOD_TIMES) - 1))
+            slot = self.view_slots(cell.get("view"), slots).get(time)
+            times.append(time)
+            if slot:
+                sections.add(slot[0])
+        if times[0] == times[1]:
+            raise ValidationError("Both are at the same time. Choose two different times.")
+        if not sections:
+            raise ValidationError("Both periods are free.")
+        other = {times[0]: times[1], times[1]: times[0]}
+        return [(slot[0], *other[(slot[1], slot[2])], *slot[3:]) if slot[0] in sections and (slot[1], slot[2]) in other
+                else slot for slot in slots]
+
+    def draft_grid(self, view, slots, saved, clashes):
+        """A timetable of the unsaved slots; each cell says if it changed and if it clashes. A changed free cell is
+        in "emptied" ([day, period])."""
+        now, before = self.view_slots(view, slots), self.view_slots(view, saved)
+        rows = [dict(zip(("section_id", "day", "period", "subject", "teacher_id"), slot)) for slot in slots]
+        owner = int(view[2:])
+        grid = self.section_grid(owner, rows) if view[0] == "s" else self.teacher_grid(owner, rows)
+        for (day, period), slot in now.items():
+            grid["rows"][period][day].update(changed=before.get((day, period)) != slot, clash=(slot[4], day, period) in clashes)
+        return {**grid, "emptied": [list(time) for time in before if time not in now]}
+
     @staticmethod
     def problem_key(problem):
         return (problem["kind"], problem.get("teacher_id"), problem.get("section_id"), problem.get("day"),
@@ -370,23 +451,24 @@ class ScheduleService(Service):
                 "days": list(DAY_NAMES),
                 "rows": [[cells.get((day, period)) for day in range(DAYS)] for period in range(len(PERIOD_TIMES))]}
 
-    def section_grid(self, section_id):
+    def section_grid(self, section_id, slots=None):
+        """The week of a section, from the saved timetable or from these slots (rows of schedule_slots)."""
         section = self.require_section(section_id)
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         cells = {(row["day"], row["period"]): {"subject": row["subject"], "teacher": names.get(row["teacher_id"], "")}
-                 for row in self.schedule.slots() if row["section_id"] == section_id}
+                 for row in (self.schedule.slots() if slots is None else slots) if row["section_id"] == section_id}
         return {"title": section["name"], "details": " · ".join(filter(None, [section["room"] and f"Room {section['room']}",
                                                                               section["adviser"]])), **self.grid(cells)}
 
-    def teacher_cells(self, teacher_id):
+    def teacher_cells(self, teacher_id, slots=None):
         sections = {row["id"]: row for row in self.schedule.sections()}
         return {(row["day"], row["period"]): {"subject": row["subject"], "section": sections[row["section_id"]]["name"],
                                               "room": sections[row["section_id"]]["room"]}
-                for row in self.schedule.slots() if row["teacher_id"] == teacher_id}
+                for row in (self.schedule.slots() if slots is None else slots) if row["teacher_id"] == teacher_id}
 
-    def teacher_grid(self, teacher_id):
+    def teacher_grid(self, teacher_id, slots=None):
         teacher = self.require_teacher(teacher_id)
-        cells = self.teacher_cells(teacher_id)
+        cells = self.teacher_cells(teacher_id, slots)
         return {"title": teacher["name"], "details": plural_periods(len(cells)), **self.grid(cells)}
 
     def all_grids(self, by):

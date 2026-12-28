@@ -206,6 +206,13 @@ def api_swap():
     return jsonify(service().swap(json_body()))
 
 
+@bp.post("/api/schedule/trade")
+@role_required_api("admin")
+def api_trade():
+    """{moves, views, save}: try moves between two timetables, or save them (see ScheduleService.trade)."""
+    return jsonify(service().trade(json_body()))
+
+
 @bp.put("/api/schedule/published")
 @role_required_api("admin")
 def api_published():

@@ -293,6 +293,29 @@ ADMIN = {
     "Could not load the feedback.": "Hindi na-load ang feedback.",
     "Nobody has given feedback yet.": "Wala pang nagbigay ng feedback.",
     "Nobody rated this yet": "Wala pang nag-rate nito",
+    # --- Schedule side by side window ---
+    "Side by side":
+        "Magkatabi",
+    "Tap a class in one table, then a period in the other (or in the same one). They trade times. If the section already has a class at the new time, the two trade places.":
+        "I-tap ang isang class sa isang table, tapos ang isang period sa kabila (o sa parehong table). Magpapalit sila ng oras. Kung may class na ang section sa bagong oras, magpapalit ng puwesto ang dalawa.",
+    "Fix these before saving":
+        "Ayusin muna ang mga ito bago i-save",
+    "You can save, but these rules would be broken":
+        "Puwede mong i-save, pero malalabag ang mga rule na ito",
+    "First timetable":
+        "Unang timetable",
+    "Second timetable":
+        "Pangalawang timetable",
+    "Undo":
+        "I-undo",
+    "Changes not saved yet: {count}":
+        "Mga pagbabagong hindi pa naka-save: {count}",
+    "No changes yet.":
+        "Wala pang pagbabago.",
+    "The changes are saved.":
+        "Naka-save na ang mga pagbabago.",
+    "Close without saving the changes?":
+        "Isara nang hindi sine-save ang mga pagbabago?",
     # --- Schedule Word files window ---
     "Download as Word":
         "I-download bilang Word",

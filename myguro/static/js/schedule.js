@@ -77,6 +77,7 @@ function renderAll() {
   byId("schedule-status").textContent =
     `${plural(data.sections.length, "section")} · ${plural(data.teachers.length, "teacher")} · ${state}`;
   byId("publish-button").disabled = !data.built;
+  byId("trade-button").disabled = !data.built;
   byId("publish-button").lastChild.textContent = data.published ? t("Take back from teachers") : t("Publish to teachers");
   if (data.problems.length) showResult(t("The timetable breaks these rules:"), data.problems);
   renderSections();
