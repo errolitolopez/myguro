@@ -235,7 +235,17 @@ MESSAGES = {
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
     # --- Schedule: days and sessions a day ---
     "Choose the days again.": "Piliin ulit ang mga araw.",
-    "{per_week} periods a week do not fit on the days you chose.": "Hindi kasya ang {per_week} na period sa isang linggo sa mga araw na pinili mo.",
+    "Choose the periods again.": "Piliin ulit ang mga period.",
+    "{per_week} periods a week do not fit in the days and periods you chose.":
+        "Hindi kasya ang {per_week} na period sa isang linggo sa mga araw at period na pinili mo.",
+    "Choose at least {value} periods for {per_day} sessions a day.": "Pumili ng hindi bababa sa {value} period para sa {per_day} session sa isang araw.",
+    "Periods: write period numbers from 1 to {PERIODS}, such as 1, 2 or 4-6.": "Periods: magsulat ng mga numero ng period mula 1 hanggang {PERIODS}, tulad ng 1, 2 o 4-6.",
+    "{value} needs {value2} periods, but only {open_slots} of the days and periods chosen for it are open.":
+        "Kailangan ng {value} ng {value2} na period, pero {open_slots} lang ang bukas sa mga araw at period na pinili para dito.",
+    "{value} of {value2} needs at least {size} periods in the Section rules sheet for {value3} sessions a day.":
+        "Kailangan ng {value} ng {value2} ng hindi bababa sa {size} period sa Section rules sheet para sa {value3} session sa isang araw.",
+    "{value} of {value2} needs {value3} periods, but {name} can only teach {room} in its days and periods.":
+        "Kailangan ng {value} ng {value2} ng {value3} na period, pero {room} lang ang kayang ituro ni {name} sa mga araw at period nito.",
     "Sessions a day must be a whole number from 1 to {PERIODS}.": "Ang mga session sa isang araw ay dapat buong numero mula 1 hanggang {PERIODS}.",
     "{per_week} periods a week do not fit on {days} days with {per_day} a day.":
         "Hindi kasya ang {per_week} na period sa isang linggo sa {days} araw kung {per_day} sa isang araw.",

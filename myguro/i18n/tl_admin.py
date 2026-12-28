@@ -367,15 +367,19 @@ ADMIN = {
     "Replace all the sections, teachers, subjects and the timetable on this page?":
         "Palitan ang lahat ng section, teacher, subject at ang timetable sa page na ito?",
     # --- Schedule: sessions a day of a subject ---
+    "A week": "Sa isang linggo",
+    "A day": "Sa isang araw",
+    "Any": "Kahit ilan",
+    "Any period": "Kahit anong period",
+    "{days} first": "{days} muna",
+    "Other days too, if needed": "Sa ibang araw din, kung kailangan",
+    "Only in periods {periods}": "Sa period {periods} lang",
     "Sessions a day": "Mga session sa isang araw",
-    "Any a day": "Kahit ilan sa isang araw",
     "{count} a day": "{count} sa isang araw",
     "Saved. Build the schedule again to use it.": "Na-save. I-build ulit ang schedule para magamit ito.",
-    "Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day. Under them, press the days the subject belongs on; none pressed = any day.":
-        "Mga period sa isang linggo, tapos mga session sa isang araw: ang 2 period sa isang linggo na 2 sa isang araw ay parehong nasa iisang araw. Sa ilalim, pindutin ang mga araw ng subject; kapag walang pinindot, kahit anong araw.",
+    "A week and a day are numbers of periods: 2 a week with 2 a day puts both on one day.":
+        "Bilang ng period ang sa isang linggo at sa isang araw: ang 2 sa isang linggo na 2 sa isang araw ay parehong nasa iisang araw.",
     "Any day": "Kahit anong araw",
-    "Only these days": "Sa mga araw na ito lang",
-    "These days first": "Mga araw na ito muna",
     # --- Schedule problems (the admin reads these under the timetable) ---
     "A section has a free period between two lessons.": "May libreng period ang isang section sa pagitan ng dalawang aralin.",
     "A section has {total} periods a week but only {value} fit.": "May {total} na period sa isang linggo ang isang section pero {value} lang ang kasya.",
@@ -383,6 +387,7 @@ ADMIN = {
     "A teacher has {total} periods a week to teach but only {room} are open.": "May {total} na period sa isang linggo na ituturo ang isang teacher pero {room} lang ang bukas.",
     "{value} needs {value2} periods on its days but only {open_slots} are open.": "Kailangan ng {value} ng {value2} na period sa mga araw nito pero {open_slots} lang ang bukas.",
     "{subject} is on a day it is not allowed on.": "Nasa araw na hindi puwede ang {subject}.",
+    "{subject} is in a period it is not allowed in.": "Nasa period na hindi puwede ang {subject}.",
     "A teacher is in two classes at the same time.": "Nasa dalawang class ang isang teacher nang sabay.",
     "A teacher is placed in a period they cannot teach.": "Nailagay ang isang teacher sa period na hindi siya puwedeng magturo.",
     "A teacher teaches more periods in a day than allowed.": "Mas maraming period ang itinuturo ng isang teacher sa isang araw kaysa sa pinapayagan.",

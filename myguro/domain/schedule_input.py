@@ -62,6 +62,15 @@ def clean_days(data):
     return days, data.get("days_must") is not False or not days
 
 
+def clean_periods(data):
+    """The sorted periods (from 0) a subject may only be in; [] = any period."""
+    periods = data.get("periods")
+    if not isinstance(periods, list):
+        raise ValidationError("Choose the periods again.")
+    periods = sorted({clean_whole(period, "Period", 0, len(PERIOD_TIMES) - 1) for period in periods})
+    return [] if len(periods) == len(PERIOD_TIMES) else periods
+
+
 def clean_assignment(data):
     """(section id, subject, teacher id, periods a week, sessions a day or None). The subject is kept in capitals ("philo" -> "PHILO")."""
     return (clean_whole(data.get("section_id"), "Section", 1, 10**9),

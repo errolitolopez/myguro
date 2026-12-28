@@ -2,7 +2,7 @@ import random
 
 from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, generate)
 from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
-from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_section, clean_teacher
+from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_periods, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
 from myguro.repositories import ScheduleRepository
 from myguro.services.base import Service
@@ -11,7 +11,7 @@ PUBLISHED_KEY = "schedule_published"
 MAX_GAP_KEY = "schedule_max_gap"
 MAX_PER_DAY_KEY = "schedule_max_per_day"
 # A swap that breaks one of these is refused; the other broken rules are only warned about.
-HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day")
+HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day", "wrong_period")
 
 
 MAX_MOVES = 100  # unsaved moves in the side by side window
@@ -20,6 +20,11 @@ MAX_MOVES = 100  # unsaved moves in the side by side window
 def days_of(row):
     """The days in an assignment's row, "0,1,2" -> [0, 1, 2]."""
     return [int(day) for day in row["days"].split(",") if day]
+
+
+def periods_of(row):
+    """The only periods in an assignment's row, "0,1" -> [0, 1]; [] = any."""
+    return [int(period) for period in row["periods"].split(",") if period]
 
 
 def period_label(index):
@@ -63,7 +68,7 @@ class ScheduleService(Service):
         blocked = self.schedule.blocked()
         assignments = [{"section_id": row["section_id"], "subject": row["subject"], "teacher_id": row["teacher_id"],
                         "per_week": row["per_week"], "days": days_of(row), "days_must": bool(row["days_must"]),
-                        "per_day": row["per_day"]}
+                        "per_day": row["per_day"], "periods": periods_of(row)}
                        for row in self.schedule.assignments()]
         teachers = {row["id"]: {"blocked": set(blocked.get(row["id"], [])), "max_gap": row["max_gap"],
                                 "max_per_day": row["max_per_day"]} for row in self.schedule.teachers()}
@@ -86,7 +91,7 @@ class ScheduleService(Service):
             "teachers": [self.teacher_json(row, blocked) for row in self.schedule.teachers()],
             "assignments": [{"id": row["id"], "section_id": row["section_id"], "subject": row["subject"],
                              "teacher_id": row["teacher_id"], "per_week": row["per_week"], "days": days_of(row),
-                             "days_must": bool(row["days_must"]), "per_day": row["per_day"]}
+                             "days_must": bool(row["days_must"]), "per_day": row["per_day"], "periods": periods_of(row)}
                             for row in self.schedule.assignments()],
             "accounts": [dict(row) for row in self.schedule.teacher_accounts()],
             "rules": self.rules(),
@@ -188,7 +193,8 @@ class ScheduleService(Service):
         self.commit()
 
     def set_assignment(self, data):
-        """Add a subject to a section or change it. Without "days" in data, the days it has now are kept. Returns the id."""
+        """Add a subject to a section or change it. Without "days" or "periods" in data, the ones it has now are
+        kept. Returns the id."""
         section_id, subject, teacher_id, per_week, per_day = clean_assignment(data)
         section = self.require_section(section_id)
         self.require_teacher(teacher_id)
@@ -197,15 +203,18 @@ class ScheduleService(Service):
             chosen, must = clean_days(data)
         else:
             chosen, must = (days_of(before), bool(before["days_must"])) if before else ([], True)
-        days = len(chosen) if chosen and must else DAYS
+        only = clean_periods(data) if "periods" in data else periods_of(before) if before else []
+        days, day_size = len(chosen) if chosen and must else DAYS, len(only) or len(PERIOD_TIMES)
         if per_day and per_week > per_day * days:
             raise ValidationError(f"{per_week} periods a week do not fit on {days} days with {per_day} a day.")
-        if per_week > days * len(PERIOD_TIMES):
-            raise ValidationError(f"{per_week} periods a week do not fit on the days you chose.")
+        if per_week > days * day_size:
+            raise ValidationError(f"{per_week} periods a week do not fit in the days and periods you chose.")
+        if per_day and min(per_day, per_week) > day_size:
+            raise ValidationError(f"Choose at least {min(per_day, per_week)} periods for {per_day} sessions a day.")
         assignment_id = self.schedule.set_assignment(section_id, subject, teacher_id, per_week, per_day)
-        self.schedule.set_days(assignment_id, chosen, must)
+        self.schedule.set_times(assignment_id, chosen, must, only)
         # Its periods in the built timetable no longer match: they are dropped, so Generate refills them. When only the
-        # days or the sessions a day changed they stay, and the page says what to move (or to build again)
+        # days, the periods or the sessions a day changed they stay, and the page says what to move (or to build again)
         if not before or (before["teacher_id"], before["per_week"]) != (teacher_id, per_week):
             self.schedule.delete_slots_of(section_id, subject)
         self.log("schedule.assignment_set", "settings", f"Set {subject} for {section['name']}: {per_week} periods a week.",
@@ -247,7 +256,7 @@ class ScheduleService(Service):
         for item in file.assignments.values():
             assignment_id = self.schedule.set_assignment(section_ids[item["section"]], item["subject"],
                                                          teacher_ids[item["teacher"]], item["per_week"], item["per_day"])
-            self.schedule.set_days(assignment_id, item["days"], item["days_must"])
+            self.schedule.set_times(assignment_id, item["days"], item["days_must"], item["periods"])
         self.log("schedule.imported", "settings", f"Imported the schedule from Excel: {len(section_ids)} sections, "
                  f"{len(teacher_ids)} teachers.")
         answer["built"] = self.generate()  # commits, so the data and its timetable are saved together
@@ -270,13 +279,13 @@ class ScheduleService(Service):
         blocked = self.schedule.blocked()
         subjects, load, rules = {}, {}, {}
         for row in self.schedule.assignments():
-            section, days = sections[row["section_id"]], tuple(days_of(row))
+            section, days, only = sections[row["section_id"]], tuple(days_of(row)), tuple(periods_of(row))
             subjects.setdefault(section["id"], []).append(row["subject"])
             key = (teachers[row["teacher_id"]]["name"], row["subject"], section["grade"], row["per_week"],
                    row["per_day"] or 0)  # 0 = none: the rows are sorted, and None can not be compared
             load.setdefault(key, []).append(section["name"])
-            if days:
-                rules.setdefault((row["subject"], days, row["days_must"]), []).append(section["name"])
+            if days or only:
+                rules.setdefault((row["subject"], days, row["days_must"], only), []).append(section["name"])
         limits = []
         for row in teachers.values():
             days = {}
@@ -296,7 +305,8 @@ class ScheduleService(Service):
                          for row in sections.values()],
             "limits": limits,
             "rules": [{"target": ", ".join(names), "subject": subject, "days": ", ".join(DAY_NAMES[day][:3] for day in days),
-                       "mode": "Must" if must else "Prefer"} for (subject, days, must), names in rules.items()],
+                       "mode": "Must" if must else "Prefer",
+                       "periods": ", ".join(str(period + 1) for period in only)} for (subject, days, must, only), names in rules.items()],
         }
 
     # --- building and changing the timetable ------------------------------------------------------
@@ -328,7 +338,7 @@ class ScheduleService(Service):
     def swap(self, data):
         """Swap what two periods of one section hold, as {section_id, a: [day, period], b: [day, period]}. A free
         period can be swapped with a lesson (it moves there). Refused when a teacher would be in two places, in a
-        period they cannot teach, or over their limit a day, or a subject on a day it is not allowed on; other broken rules come back as warnings."""
+        period they cannot teach, or over their limit a day, or a subject on a day or in a period it is not allowed in; other broken rules come back as warnings."""
         section = self.require_section(data.get("section_id"))
         cells = []
         for key in ("a", "b"):

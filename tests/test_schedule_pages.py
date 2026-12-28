@@ -183,3 +183,22 @@ def test_the_admin_chooses_the_days_of_a_subject(admin):
     assert put(days=[0, 1, 2, 3, 4]) == 200 and days() == ([], True)  # every day = any day
     for wrong in ({"days": [5]}, {"days": "Mon"}, {"days": [0], "per_week": 7}, {"days": [0], "per_day": 2}):
         assert put(**wrong) == 400, wrong
+
+
+def test_the_admin_chooses_the_periods_of_a_subject(admin):
+    one, _, t1, *_ = setup(admin)
+    body = {"section_id": one, "subject": "MATH", "teacher_id": t1, "per_week": 5}
+    put = lambda **changes: admin.put("/api/schedule/assignments", json={**body, **changes}).status_code
+    assert put(periods=[1, 0]) == 200
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+    places = [(day, period) for period, row in enumerate(rows) for day, cell in enumerate(row) if cell and cell["subject"] == "MATH"]
+    assert len(places) == 5 and {period for _, period in places} <= {0, 1}
+    swap = admin.post("/api/schedule/swap", json={"section_id": one, "a": places[0], "b": [places[0][0], 5]})
+    assert swap.status_code == 400  # a swap can not move it to another period
+    assert put() == 200
+    found = next(a for a in admin.get("/api/schedule").get_json()["assignments"] if a["section_id"] == one and a["subject"] == "MATH")
+    assert found["periods"] == [0, 1]  # periods not sent: kept
+    for wrong in ({"periods": [6]}, {"periods": 1}, {"periods": [0], "days": [0, 1]}, {"periods": [0], "per_day": 2}):
+        assert put(**wrong) == 400, wrong
+    assert put(periods=list(range(6))) == 200

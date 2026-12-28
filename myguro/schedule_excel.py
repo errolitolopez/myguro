@@ -47,10 +47,10 @@ SHEETS = {
                 ("Most periods a day (if any)", "max_per_day", 14), ("Longest gap in periods (if any)", "max_gap", 14),
                 ("MyGuro username (if any)", "username", 20)]),
     "rules": ("5. Section rules", False,
-              "Only for subjects that belong on certain days. Must = on no other day. Prefer = those days are filled first, "
+              "Only for subjects that belong on certain days or in certain periods. Periods: 1, 2 or 4-6; empty = any. Must = on no other day. Prefer = those days are filled first, "
               "then the other days. A rule for a section wins over a rule for its strand.",
               [("Section or strand", "target", 34), ("Subject", "subject", 30), ("Days", "days", 22),
-               ("Must or Prefer", "mode", 14)]),
+               ("Must or Prefer", "mode", 14), ("Only in periods (if any)", "periods", 14)]),
 }
 # The details the Word files need, in a file of their own: uploading it never changes the timetable.
 WORD_SHEETS = {
@@ -69,7 +69,7 @@ WORD_SHEETS = {
                  [("Subject", "subject", 32), ("Full name", "name", 66)]),
 }
 README_SHEET = "Read first"
-OPTIONAL_FIELDS = {"per_day"}  # columns that older copies of the form do not have
+OPTIONAL_FIELDS = {"per_day", "periods"}  # columns that older copies of the form do not have
 
 
 def titles(sheets=SHEETS):
@@ -140,7 +140,7 @@ INPUT = PatternFill("solid", fgColor="FFFBE6")
 EXAMPLE = PatternFill("solid", fgColor="E7E6E6")
 LINE = Side(style="thin", color="BFBFBF")
 BOX = Border(left=LINE, right=LINE, top=LINE, bottom=LINE)
-CENTRED = {"grade", "count", "per_week", "per_day", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", None,
+CENTRED = {"grade", "count", "per_week", "per_day", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", "periods", None,
            *(f"day{day}" for day in range(len(DAY_NAMES)))}
 SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20, "people": 5, "items": 0, "subjects": 5}
 

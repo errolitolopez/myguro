@@ -269,89 +269,119 @@ function renderAssignmentSection() {
   if (data.sections.some((section) => String(section.id) === keep)) select.value = keep;
 }
 
-// The days of a subject: Mon to Fri as buttons (none pressed = any day), and whether other days are allowed too.
-// daysPicker({id: 7, days: [0], days_must: true}) -> {element, value()}, where value() is {days: [0], days_must: true}
-function daysPicker(assignment) {
-  const chosen = new Set(assignment ? assignment.days : []);
-  const element = el("div", "col-12 d-flex flex-wrap align-items-center gap-2");
-  const group = el("div", "btn-group btn-group-sm");
-  group.setAttribute("role", "group");
-  group.setAttribute("aria-label", t("Days"));
-  const mode = el("select", "form-select form-select-sm w-auto");
-  mode.setAttribute("aria-label", t("Days"));
-  mode.append(new Option(t("Only these days"), "must"), new Option(t("These days first"), "prefer"));
-  mode.value = assignment && !assignment.days_must ? "prefer" : "must";
-  const any = el("span", "small text-body-secondary", t("Any day"));
-  const showMode = () => {
-    mode.classList.toggle("d-none", !chosen.size);
-    any.classList.toggle("d-none", chosen.size > 0);
+// checkMenu("Days", ["Monday", ...], [0], label) -> {element, menu, chosen, refresh}: a button that opens a list
+// of checkboxes. The button shows label(chosen numbers), chosen is the Set of ticked numbers.
+let menuCount = 0; // a different id for every checkbox
+function checkMenu(name, items, ticked, label) {
+  const chosen = new Set(ticked);
+  const element = el("div", "dropdown");
+  const button = el("button", "btn btn-sm btn-outline-secondary dropdown-toggle w-100 text-truncate");
+  button.type = "button";
+  button.dataset.bsToggle = "dropdown";
+  button.dataset.bsAutoClose = "outside"; // stays open while ticking
+  button.setAttribute("aria-expanded", "false");
+  const refresh = () => {
+    button.textContent = label([...chosen].sort());
+    button.setAttribute("aria-label", `${name}: ${button.textContent}`);
   };
-  data.days.forEach((name, day) => {
-    const box = el("input", "btn-check");
-    box.type = "checkbox";
-    box.id = `days-${assignment ? assignment.id : "new"}-${day}`;
-    box.autocomplete = "off";
-    box.checked = chosen.has(day);
-    box.addEventListener("change", () => {
-      if (box.checked) chosen.add(day);
-      else chosen.delete(day);
-      showMode();
-    });
-    const label = el("label", "btn btn-outline-secondary", name.slice(0, 3));
-    label.htmlFor = box.id;
-    label.title = name;
-    group.append(box, label);
-  });
-  showMode();
-  element.append(group, mode, any);
-  return { element, value: () => ({ days: [...chosen].sort(), days_must: mode.value === "must" }) };
+  const menu = el("div", "dropdown-menu px-3");
+  items.forEach((text, number) => menu.append(menuCheck(text, chosen.has(number), (on) => {
+    if (on) chosen.add(number);
+    else chosen.delete(number);
+    refresh();
+  })));
+  refresh();
+  element.append(button, menu);
+  return { element, menu, chosen, refresh };
 }
 
-// One editable row: subject, teacher, periods a week, sessions a day, Save (and Delete for a saved one)
+function menuCheck(text, checked, change) {
+  const line = el("div", "form-check text-nowrap");
+  const box = el("input", "form-check-input");
+  box.type = "checkbox";
+  box.id = `menu-check-${menuCount += 1}`;
+  box.checked = checked;
+  box.addEventListener("change", () => change(box.checked));
+  const label = el("label", "form-check-label", text);
+  label.htmlFor = box.id;
+  line.append(box, label);
+  return line;
+}
+
+// The columns of a subject's row: [heading, width on a phone, width on one line]
+const SUBJECT_COLUMNS = () => [
+  [t("Subject"), "col-12", "col-lg-3"], [t("Teacher"), "col-12", "col-lg-2"], [t("A week"), "col-6", "col-lg-1"],
+  [t("A day"), "col-6", "col-lg-1"], [t("Days"), "col-6", "col-lg-2"], [t("Periods"), "col-6", "col-lg-2"]];
+
+// The headings, only when the row is on one line; on a phone each field has its own label
+function assignmentHead() {
+  const row = el("div", "row g-2 mb-1 small text-body-secondary d-none d-lg-flex");
+  row.append(...SUBJECT_COLUMNS().map(([name, , wide]) => el("div", wide, name)));
+  return row;
+}
+
+// One editable row: subject, teacher, periods a week, sessions a day, days, periods, Save (and Delete for a saved one)
 function assignmentRow(assignment) {
-  const row = el("div", "row g-2 align-items-center mb-3");
-  const days = daysPicker(assignment);
-  const subject = el("input", "form-control");
+  const row = el("div", "row g-2 align-items-end mb-2");
+  const subject = el("input", "form-control form-control-sm");
   subject.maxLength = 30;
   subject.placeholder = t("Subject");
   subject.setAttribute("aria-label", t("Subject"));
   subject.value = assignment ? assignment.subject : "";
+  subject.title = subject.value; // a long name can be cut off
   subject.disabled = Boolean(assignment); // the subject is the key; delete it to rename
-  const teacher = el("select", "form-select");
+  const teacher = el("select", "form-select form-select-sm");
   teacher.setAttribute("aria-label", t("Teacher"));
   teacher.append(new Option(t("Teacher"), ""), ...data.teachers.map((item) => new Option(item.name, item.id)));
   teacher.value = assignment ? String(assignment.teacher_id) : "";
-  const perWeek = el("input", "form-control");
+  const perWeek = el("input", "form-control form-control-sm");
   perWeek.type = "number";
   perWeek.min = 1;
   perWeek.max = SLOTS_A_WEEK();
-  perWeek.placeholder = t("Periods");
   perWeek.setAttribute("aria-label", t("Periods a week"));
   perWeek.value = assignment ? assignment.per_week : "";
-  const perDay = el("select", "form-select");
+  const perDay = el("select", "form-select form-select-sm");
   perDay.setAttribute("aria-label", t("Sessions a day"));
-  perDay.append(new Option(t("Any a day"), ""), ...data.periods.map((_, index) => new Option(t("{count} a day", { count: index + 1 }), index + 1)));
+  perDay.append(new Option(t("Any"), ""), ...data.periods.map((_, index) => new Option(index + 1, index + 1)));
   perDay.value = assignment && assignment.per_day ? String(assignment.per_day) : "";
-  const save = el("button", `btn btn-outline-success bi ${assignment ? "bi-check-lg" : "bi-plus-lg"}`, assignment ? t("Save") : t("Add"));
+
+  let daysFirst = Boolean(assignment) && !assignment.days_must; // the days are only filled first, others are allowed
+  const days = checkMenu(t("Days"), data.days, assignment ? assignment.days : [], (chosen) => {
+    if (!chosen.length) return t("Any day");
+    const names = chosen.map((day) => data.days[day].slice(0, 3)).join(", ");
+    return daysFirst ? t("{days} first", { days: names }) : names;
+  });
+  days.menu.append(el("hr", "my-2"), menuCheck(t("Other days too, if needed"), daysFirst, (on) => {
+    daysFirst = on;
+    days.refresh();
+  }));
+  const periods = checkMenu(t("Periods"), data.periods.map((period, index) => `${index + 1} · ${period.label}`),
+    assignment ? assignment.periods : [],
+    (chosen) => (chosen.length ? chosen.map((period) => period + 1).join(", ") : t("Any period")));
+
+  const save = el("button", `btn btn-sm btn-outline-success bi ${assignment ? "bi-check-lg" : "bi-plus-lg"}`);
   save.type = "button";
+  save.title = assignment ? t("Save") : t("Add");
+  save.setAttribute("aria-label", assignment ? `${t("Save")}: ${assignment.subject}` : t("Add"));
   save.addEventListener("click", () => run(save, async () => {
     const body = { section_id: chosenSection(), subject: subject.value, teacher_id: Number(teacher.value) || null,
-      per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null, ...days.value() };
+      per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null,
+      days: [...days.chosen], days_must: !daysFirst, periods: [...periods.chosen] };
     if (!await send("/api/schedule/assignments", "PUT", body, "schedule-error")) return;
     await load();
     if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
   }));
 
-  const columns = [[subject, "col-12 col-lg-3"], [teacher, "col-12 col-lg-3"], [perWeek, "col-6 col-lg-2"], [perDay, "col-6 col-lg-2"]];
-  columns.forEach(([input, width]) => {
-    const cell = el("div", width);
-    cell.append(input);
+  const fields = [subject, teacher, perWeek, perDay, days.element, periods.element];
+  SUBJECT_COLUMNS().forEach(([name, narrow, wide], index) => {
+    const cell = el("div", `${narrow} ${wide}`);
+    cell.append(el("div", "small text-body-secondary d-lg-none", name), fields[index]);
     row.append(cell);
   });
-  const actions = el("div", "col-12 col-lg-2 d-flex gap-2");
+  const actions = el("div", "col-12 col-lg-1 d-flex gap-1");
   actions.append(save);
   if (assignment) {
-    const remove = el("button", "btn btn-outline-danger bi bi-trash");
+    const remove = el("button", "btn btn-sm btn-outline-danger bi bi-trash");
     remove.type = "button";
     remove.setAttribute("aria-label", t("Remove {subject}", { subject: assignment.subject }));
     remove.addEventListener("click", () => run(remove, async () => {
@@ -361,7 +391,6 @@ function assignmentRow(assignment) {
     actions.append(remove);
   }
   row.append(actions);
-  row.append(days.element);
   return row;
 }
 
@@ -382,8 +411,8 @@ function renderAssignments() {
   const note = el("div", `small mb-2 ${total > SLOTS_A_WEEK() ? "text-danger" : "text-body-secondary"}`,
     `${total} of ${SLOTS_A_WEEK()} periods a week used`);
   const help = el("div", "small text-body-secondary mb-2",
-    t("Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day. Under them, press the days the subject belongs on; none pressed = any day."));
-  byId("assignment-list").replaceChildren(note, help, ...mine.map(assignmentRow), assignmentRow(null));
+    t("A week and a day are numbers of periods: 2 a week with 2 a day puts both on one day."));
+  byId("assignment-list").replaceChildren(note, help, assignmentHead(), ...mine.map(assignmentRow), assignmentRow(null));
 }
 
 byId("assignment-section").addEventListener("change", renderAssignments);

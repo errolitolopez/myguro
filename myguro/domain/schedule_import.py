@@ -187,7 +187,7 @@ class ScheduleFile:
                     problem(where, f"{name} already has {subject}, with {taken['teacher']}.")
                     continue
                 self.assignments[(name, subject)] = {"section": name, "subject": subject, "teacher": teacher,
-                                                     "per_week": per_week, "per_day": per_day, "days": [], "days_must": True,
+                                                     "per_week": per_week, "per_day": per_day, "days": [], "days_must": True, "periods": [],
                                                      "where": where}
         if not self.assignments and not self.errors:
             problem(("load", None), "There are no subjects.")
@@ -272,14 +272,19 @@ class ScheduleFile:
                 teacher["user_id"] = user_id
 
     def read_rules(self, rows):
-        """Days for a subject. A rule for a section wins over one for its strand."""
+        """Days, periods or both for a subject. A rule for a section wins over one for its strand."""
         def problem(where, message):
             self.add(self.errors, where, message)
 
         strands = {section["strand"] for section in self.sections.values() if section["strand"]}
         by = {}  # (section, subject) -> "section" or "strand": where its rule came from
         for where, row in self.filled("rules", rows, "target"):
-            subject, days, mode = tidy(row["subject"]), parse_days(row["days"]), tidy(row["mode"]) or "MUST"
+            subject, mode = tidy(row["subject"]), tidy(row["mode"]) or "MUST"
+            only = parse_periods(row["periods"]) if row["periods"] else []
+            days = [] if only and not row["days"] else parse_days(row["days"])  # periods alone: on any day
+            if only is None:
+                problem(where, f"Periods: write period numbers from 1 to {PERIODS}, such as 1, 2 or 4-6.")
+                continue
             if days is None:
                 problem(where, "Write the days like Mon, Tue, Wed or Mon to Wed.")
             if mode not in ("MUST", "PREFER"):
@@ -304,7 +309,8 @@ class ScheduleFile:
                         problem(where, f"{name} already has a rule for {subject}.")
                     elif before != "section":
                         by[(name, subject)] = kind
-                        self.assignments[(name, subject)].update(days=days, days_must=mode == "MUST")
+                        self.assignments[(name, subject)].update(days=days, days_must=mode == "MUST",
+                                                                 periods=[] if len(only) == PERIODS else only)
 
     # --- the sheets against each other --------------------------------------------------------------
 
@@ -335,8 +341,14 @@ class ScheduleFile:
             if total > room:
                 problem(teacher["where"], f"{name} has {total} periods a week to teach but can only teach {room}.")
             for item in mine:
-                room = open_periods(teacher, PERIODS, item["days"]) if item["days"] and item["days_must"] else MAX_PER_WEEK
-                if item["per_week"] > room:
+                only_days = item["days"] if item["days"] and item["days_must"] else None
+                if not only_days and not item["periods"]:
+                    continue
+                room = open_periods(teacher, PERIODS, only_days or range(DAYS), item["periods"])
+                if item["per_week"] > room and item["periods"]:
+                    problem(item["where"], f"{item['subject']} of {item['section']} needs {item['per_week']} periods, but {name} "
+                                           f"can only teach {room} in its days and periods.")
+                elif item["per_week"] > room:
                     problem(item["where"], f"{item['subject']} of {item['section']} needs {item['per_week']} periods on its "
                                            f"days, but {name} can only teach {room} then.")
         for item in self.assignments.values():
@@ -344,6 +356,10 @@ class ScheduleFile:
             if item["per_day"] and item["per_week"] > item["per_day"] * days:
                 problem(item["where"], f"{item['subject']} of {item['section']}: {item['per_week']} sessions a week do not fit "
                                        f"on {days} days with {item['per_day']} a day.")
+            size = min(item["per_day"] or 0, item["per_week"])
+            if item["periods"] and size > len(item["periods"]):
+                problem(item["where"], f"{item['subject']} of {item['section']} needs at least {size} periods in the Section "
+                                       f"rules sheet for {item['per_day']} sessions a day.")
         subjects = list(dict.fromkeys(subject for _, subject in self.assignments))
         for names in (list(self.teachers), subjects):
             for index, name in enumerate(names):
@@ -356,7 +372,7 @@ class ScheduleFile:
         return {
             "sections": [{"name": name, "periods": sum(i["per_week"] for i in items if i["section"] == name),
                           "subjects": [{"subject": i["subject"], "teacher": i["teacher"], "per_week": i["per_week"], "per_day": i["per_day"],
-                                        "days": i["days"], "days_must": i["days_must"]}
+                                        "days": i["days"], "days_must": i["days_must"], "periods": i["periods"]}
                                        for i in items if i["section"] == name]} for name in self.sections],
             "teachers": len(self.teachers),
             "periods": sum(item["per_week"] for item in items),

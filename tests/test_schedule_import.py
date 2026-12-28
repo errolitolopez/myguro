@@ -19,7 +19,8 @@ def rows(**changes):
             {"section": "12-B", "grade": 12, "strand": "HUMSS", "room": 102, "subjects": "CAPSTONE, PEH"}],
         "limits": [{"teacher": "REYES", "day3": "6", "day4": "4-6", "username": "ecruz"}],
         "rules": [{"target": "HUMSS", "subject": "PEH", "days": "Thu, Fri", "mode": "Must"},
-                  {"target": "12-A", "subject": "CAPSTONE", "days": "Mon to Wed", "mode": "Prefer"}],
+                  {"target": "12-A", "subject": "CAPSTONE", "days": "Mon to Wed", "mode": "Prefer"},
+                  {"target": "12-A", "subject": "RESEARCH", "periods": "1, 2"}],  # any day, only the first two periods
     }
     return {**sheets, **changes}
 
@@ -67,11 +68,12 @@ def test_the_downloaded_data_imports_to_the_same_data(admin):
     def plain(data):
         teachers = {item["id"]: item["name"] for item in data["teachers"]}
         sections = {item["id"]: item["name"] for item in data["sections"]}
-        return (sorted((sections[a["section_id"]], a["subject"], teachers[a["teacher_id"]], a["per_week"], a["days"], a["days_must"], a["per_day"])
+        return (sorted((sections[a["section_id"]], a["subject"], teachers[a["teacher_id"]], a["per_week"], a["days"], a["days_must"], a["per_day"], a["periods"])
                        for a in data["assignments"]),
                 [{**item, "id": 0} for item in data["sections"]], [{**item, "id": 0} for item in data["teachers"]])
 
     assert plain(before) == plain(after)
+    assert [a["periods"] for a in after["assignments"] if a["subject"] == "RESEARCH"] == [[0, 1]]
 
 
 def test_problems_are_listed_by_sheet_and_row_and_nothing_is_saved(admin):
@@ -115,11 +117,14 @@ def test_other_class_hours_and_other_files_are_refused(admin):
     assert blank["errors"] and blank["built"] is None
 
 
-def test_a_form_from_before_the_sessions_a_day_column_still_imports(admin):
+def test_a_form_from_before_the_sessions_a_day_and_periods_columns_still_imports(admin):
     book = load_workbook(io.BytesIO(schedule_xlsx_bytes(rows())))
     page = book["1. Teaching load"]
     page.unmerge_cells("A2:I2")
     page.delete_cols(9)
+    book["5. Section rules"].unmerge_cells("A2:E2")
+    book["5. Section rules"].delete_rows(7)  # the rule with only periods
+    book["5. Section rules"].delete_cols(5)
     output = io.BytesIO()
     book.save(output)
     assert send(admin, output.getvalue()).get_json()["errors"] == []

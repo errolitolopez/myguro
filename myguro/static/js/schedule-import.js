@@ -49,6 +49,10 @@ function importRow(section) {
   subjects.append(...section.subjects.map((item) => {
     const line = el("div", "", `${item.subject} ${item.per_week} · ${item.teacher}`);
     if (item.per_day) line.append(el("span", "text-body-secondary small", ` (${t("{count} a day", { count: item.per_day })})`));
+    if (item.periods.length) {
+      const periods = item.periods.map((period) => period + 1).join(", ");
+      line.append(el("span", "text-body-secondary small", ` (${t("Only in periods {periods}", { periods })})`));
+    }
     if (item.days.length) line.append(el("span", "text-body-secondary small", ` (${daysNote(item)})`));
     return line;
   }));
