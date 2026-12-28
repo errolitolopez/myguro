@@ -273,6 +273,7 @@ CREATE TABLE IF NOT EXISTS schedule_assignments (
     per_week INTEGER NOT NULL,
     days TEXT NOT NULL DEFAULT '',              -- "0,1,2" = Monday to Wednesday; '' = any day
     days_must INTEGER NOT NULL DEFAULT 1,       -- 1 = on no other day; 0 = those days first, then the others
+    per_day INTEGER,                            -- sessions on each day it meets (2 a week at 2 a day = one day); NULL = any
     UNIQUE (section_id, subject)
 );
 

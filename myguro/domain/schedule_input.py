@@ -52,8 +52,9 @@ def clean_teacher(data):
 
 
 def clean_assignment(data):
-    """(section id, subject, teacher id, periods a week). The subject is kept in capitals ("philo" -> "PHILO")."""
+    """(section id, subject, teacher id, periods a week, sessions a day or None). The subject is kept in capitals ("philo" -> "PHILO")."""
     return (clean_whole(data.get("section_id"), "Section", 1, 10**9),
             _short(data.get("subject"), "Subject", required=True).upper(),
             clean_whole(data.get("teacher_id"), "Teacher", 1, 10**9),
-            clean_whole(data.get("per_week"), "Periods a week", 1, MAX_PER_WEEK))
+            clean_whole(data.get("per_week"), "Periods a week", 1, MAX_PER_WEEK),
+            clean_whole(data.get("per_day"), "Sessions a day", 1, len(PERIOD_TIMES), required=False))

@@ -146,3 +146,18 @@ def test_all_timetables_at_once_are_the_same_as_each_one(admin, teacher):
             assert admin.get(f"/api/schedule/{by}/{grid.pop('id')}/grid").get_json() == grid
     assert admin.get("/api/schedule/grids/rooms").status_code == 404
     assert teacher.get("/api/schedule/grids/sections").status_code == 403
+
+
+def test_sessions_a_day_are_saved_and_keep_the_built_timetable(admin):
+    one, _, t1, *_ = setup(admin)
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    body = {"section_id": one, "subject": "MATH", "teacher_id": t1, "per_week": 5}
+    assert admin.put("/api/schedule/assignments", json={**body, "per_day": 7}).status_code == 400
+    assert admin.put("/api/schedule/assignments", json={**body, "per_week": 6, "per_day": 1}).status_code == 400  # 5 days
+    assert admin.put("/api/schedule/assignments", json={**body, "per_day": 5}).status_code == 200
+    data = admin.get("/api/schedule").get_json()
+    assert next(a["per_day"] for a in data["assignments"] if a["section_id"] == one and a["subject"] == "MATH") == 5
+    assert any("days a week, it should be on 1" in line for line in data["problems"])  # its periods are still there
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+    assert len({day for row in rows for day, cell in enumerate(row) if cell and cell["subject"] == "MATH"}) == 1

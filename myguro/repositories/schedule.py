@@ -85,15 +85,18 @@ class ScheduleRepository(Repository):
     def assignments(self):
         return self.all("SELECT * FROM schedule_assignments ORDER BY section_id, id")
 
+    def assignment_of(self, section_id, subject):
+        return self.one("SELECT * FROM schedule_assignments WHERE section_id = ? AND subject = ?", (section_id, subject))
+
     def assignment(self, assignment_id):
         return self.one("SELECT * FROM schedule_assignments WHERE id = ?", (assignment_id,))
 
-    def set_assignment(self, section_id, subject, teacher_id, per_week):
+    def set_assignment(self, section_id, subject, teacher_id, per_week, per_day=None):
         """Add the subject to the section, or change its teacher and periods. Returns the id."""
         self.execute(
-            "INSERT INTO schedule_assignments (section_id, subject, teacher_id, per_week) VALUES (?, ?, ?, ?) "
+            "INSERT INTO schedule_assignments (section_id, subject, teacher_id, per_week, per_day) VALUES (?, ?, ?, ?, ?) "
             "ON CONFLICT (section_id, subject) DO UPDATE SET teacher_id = excluded.teacher_id, "
-            "per_week = excluded.per_week", (section_id, subject, teacher_id, per_week))
+            "per_week = excluded.per_week, per_day = excluded.per_day", (section_id, subject, teacher_id, per_week, per_day))
         return self.value("SELECT id FROM schedule_assignments WHERE section_id = ? AND subject = ?",
                           (section_id, subject))
 

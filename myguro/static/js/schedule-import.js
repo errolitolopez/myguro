@@ -48,6 +48,7 @@ function importRow(section) {
   const subjects = el("td");
   subjects.append(...section.subjects.map((item) => {
     const line = el("div", "", `${item.subject} ${item.per_week} · ${item.teacher}`);
+    if (item.per_day) line.append(el("span", "text-body-secondary small", ` (${t("{count} a day", { count: item.per_day })})`));
     if (item.days.length) line.append(el("span", "text-body-secondary small", ` (${daysNote(item)})`));
     return line;
   }));

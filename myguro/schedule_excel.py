@@ -26,11 +26,11 @@ SHEETS = {
     "load": ("1. Teaching load", True,
              "One row per teacher and subject. If a teacher has more than one subject, use the next rows; the name can be "
              "left blank there. Sessions a week = how many times ONE section meets for that subject. "
-             "For every section you can write ALL GRADE 12 SECTIONS.",
+             "For every section you can write ALL GRADE 12 SECTIONS. Sessions a day: 2 a week with 2 a day = one day only.",
              [("Teacher", "teacher", 28), ("Subject", "subject", 28), ("Grade", "grade", 9),
               ("Number of sections", "count", 12), ("Sessions a week (per section)", "per_week", 16),
               ("Minutes per session", "minutes", 12), ("Total sessions a week", None, 13),
-              ("Which sections", "sections", 58)]),
+              ("Which sections", "sections", 58), ("Sessions a day (if any)", "per_day", 13)]),
     "sections": ("2. Sections", True,
                  "One row per section. List ALL the subjects the section takes, with a comma between them, spelled as in "
                  "the Teaching load sheet.",
@@ -69,6 +69,7 @@ WORD_SHEETS = {
                  [("Subject", "subject", 32), ("Full name", "name", 66)]),
 }
 README_SHEET = "Read first"
+OPTIONAL_FIELDS = {"per_day"}  # columns that older copies of the form do not have
 
 
 def titles(sheets=SHEETS):
@@ -106,14 +107,15 @@ def read_schedule_file(content, sheets=SHEETS):
 
 
 def read_sheet(page, title, columns):
-    """The filled rows under the column names. A missing column is refused, so nothing is skipped quietly."""
+    """The filled rows under the column names. A missing column is refused, so nothing is skipped quietly (only the ones
+    added later, OPTIONAL_FIELDS, may be missing)."""
     wanted = {name.lower(): field for name, field, _ in columns if field}
     fields, records = None, []
     for number, values in enumerate(page.iter_rows(values_only=True), start=1):
         texts = [cell_text(value) for value in values]
         if fields is None:
             found = [wanted.get(" ".join(text.lower().split())) for text in texts]
-            if set(wanted.values()) <= set(found):
+            if set(wanted.values()) - OPTIONAL_FIELDS <= set(found):
                 fields = found
             elif number >= HEADER_SEARCH_ROWS:
                 break
@@ -138,7 +140,7 @@ INPUT = PatternFill("solid", fgColor="FFFBE6")
 EXAMPLE = PatternFill("solid", fgColor="E7E6E6")
 LINE = Side(style="thin", color="BFBFBF")
 BOX = Border(left=LINE, right=LINE, top=LINE, bottom=LINE)
-CENTRED = {"grade", "count", "per_week", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", None,
+CENTRED = {"grade", "count", "per_week", "per_day", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", None,
            *(f"day{day}" for day in range(len(DAY_NAMES)))}
 SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20, "people": 5, "items": 0, "subjects": 5}
 
@@ -237,6 +239,7 @@ def write_sheet(page, key, title, note, columns, filled, examples):
     if key == "load":
         add_check(page, f"D5:D{last}", type="whole", operator="between", formula1="1", formula2="100")
         add_check(page, f"E5:E{last}", type="whole", operator="between", formula1="1", formula2=str(MAX_PER_WEEK))
+        add_check(page, f"I5:I{last}", type="whole", operator="between", formula1="1", formula2=str(PERIODS))
     elif key == "limits":
         add_check(page, f"G5:G{last}", type="whole", operator="between", formula1="1", formula2=str(PERIODS))
         add_check(page, f"H5:H{last}", type="whole", operator="between", formula1="0", formula2=str(PERIODS))

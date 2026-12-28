@@ -366,6 +366,13 @@ ADMIN = {
         "Handa nang i-import: {sections}, {teachers}, {periods} sa isang linggo.",
     "Replace all the sections, teachers, subjects and the timetable on this page?":
         "Palitan ang lahat ng section, teacher, subject at ang timetable sa page na ito?",
+    # --- Schedule: sessions a day of a subject ---
+    "Sessions a day": "Mga session sa isang araw",
+    "Any a day": "Kahit ilan sa isang araw",
+    "{count} a day": "{count} sa isang araw",
+    "Saved. Build the schedule again to use it.": "Na-save. I-build ulit ang schedule para magamit ito.",
+    "Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day.":
+        "Mga period sa isang linggo, tapos mga session sa isang araw: ang 2 period sa isang linggo na 2 sa isang araw ay parehong nasa iisang araw.",
     # --- Schedule problems (the admin reads these under the timetable) ---
     "A section has a free period between two lessons.": "May libreng period ang isang section sa pagitan ng dalawang aralin.",
     "A section has {total} periods a week but only {value} fit.": "May {total} na period sa isang linggo ang isang section pero {value} lang ang kasya.",

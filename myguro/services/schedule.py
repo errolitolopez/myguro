@@ -62,7 +62,8 @@ class ScheduleService(Service):
         """The assignments and teachers in the shapes the generator and the checker take."""
         blocked = self.schedule.blocked()
         assignments = [{"section_id": row["section_id"], "subject": row["subject"], "teacher_id": row["teacher_id"],
-                        "per_week": row["per_week"], "days": days_of(row), "days_must": bool(row["days_must"])}
+                        "per_week": row["per_week"], "days": days_of(row), "days_must": bool(row["days_must"]),
+                        "per_day": row["per_day"]}
                        for row in self.schedule.assignments()]
         teachers = {row["id"]: {"blocked": set(blocked.get(row["id"], [])), "max_gap": row["max_gap"],
                                 "max_per_day": row["max_per_day"]} for row in self.schedule.teachers()}
@@ -85,7 +86,7 @@ class ScheduleService(Service):
             "teachers": [self.teacher_json(row, blocked) for row in self.schedule.teachers()],
             "assignments": [{"id": row["id"], "section_id": row["section_id"], "subject": row["subject"],
                              "teacher_id": row["teacher_id"], "per_week": row["per_week"], "days": days_of(row),
-                             "days_must": bool(row["days_must"])}
+                             "days_must": bool(row["days_must"]), "per_day": row["per_day"]}
                             for row in self.schedule.assignments()],
             "accounts": [dict(row) for row in self.schedule.teacher_accounts()],
             "rules": self.rules(),
@@ -187,12 +188,18 @@ class ScheduleService(Service):
         self.commit()
 
     def set_assignment(self, data):
-        section_id, subject, teacher_id, per_week = clean_assignment(data)
+        section_id, subject, teacher_id, per_week, per_day = clean_assignment(data)
         section = self.require_section(section_id)
         self.require_teacher(teacher_id)
-        assignment_id = self.schedule.set_assignment(section_id, subject, teacher_id, per_week)
-        # Its periods in the built timetable no longer match: they are dropped, so Generate (or a swap) refills
-        self.schedule.delete_slots_of(section_id, subject)
+        before = self.schedule.assignment_of(section_id, subject)
+        days = len(days_of(before)) if before and before["days_must"] and before["days"] else DAYS
+        if per_day and per_week > per_day * days:
+            raise ValidationError(f"{per_week} periods a week do not fit on {days} days with {per_day} a day.")
+        assignment_id = self.schedule.set_assignment(section_id, subject, teacher_id, per_week, per_day)
+        # Its periods in the built timetable no longer match: they are dropped, so Generate refills them. When only the
+        # sessions a day changed they stay, and the page says what to move (or to build again)
+        if not before or (before["teacher_id"], before["per_week"]) != (teacher_id, per_week):
+            self.schedule.delete_slots_of(section_id, subject)
         self.log("schedule.assignment_set", "settings", f"Set {subject} for {section['name']}: {per_week} periods a week.",
                  ("schedule_section", section_id, section["name"]))
         self.commit()
@@ -231,7 +238,7 @@ class ScheduleService(Service):
             self.schedule.set_blocked(teacher_ids[name], sorted(item["blocked"]))
         for item in file.assignments.values():
             assignment_id = self.schedule.set_assignment(section_ids[item["section"]], item["subject"],
-                                                         teacher_ids[item["teacher"]], item["per_week"])
+                                                         teacher_ids[item["teacher"]], item["per_week"], item["per_day"])
             self.schedule.set_days(assignment_id, item["days"], item["days_must"])
         self.log("schedule.imported", "settings", f"Imported the schedule from Excel: {len(section_ids)} sections, "
                  f"{len(teacher_ids)} teachers.")
@@ -257,7 +264,8 @@ class ScheduleService(Service):
         for row in self.schedule.assignments():
             section, days = sections[row["section_id"]], tuple(days_of(row))
             subjects.setdefault(section["id"], []).append(row["subject"])
-            key = (teachers[row["teacher_id"]]["name"], row["subject"], section["grade"], row["per_week"])
+            key = (teachers[row["teacher_id"]]["name"], row["subject"], section["grade"], row["per_week"],
+                   row["per_day"] or 0)  # 0 = none: the rows are sorted, and None can not be compared
             load.setdefault(key, []).append(section["name"])
             if days:
                 rules.setdefault((row["subject"], days, row["days_must"]), []).append(section["name"])
@@ -273,8 +281,8 @@ class ScheduleService(Service):
                                   for day, periods in days.items()}})
         return {
             "load": [{"teacher": teacher, "subject": subject, "grade": grade, "count": len(names), "per_week": per_week,
-                      "minutes": PERIOD_MINUTES, "sections": ", ".join(names)}
-                     for (teacher, subject, grade, per_week), names in sorted(load.items())],
+                      "minutes": PERIOD_MINUTES, "sections": ", ".join(names), "per_day": per_day or None}
+                     for (teacher, subject, grade, per_week, per_day), names in sorted(load.items())],
             "sections": [{"section": row["name"], "grade": row["grade"], "strand": row["strand"], "room": row["room"],
                           "adviser": row["adviser"], "subjects": ", ".join(subjects.get(row["id"], []))}
                          for row in sections.values()],

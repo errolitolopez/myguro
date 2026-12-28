@@ -173,6 +173,9 @@ class ScheduleFile:
             if per_week is None:
                 problem(where, f"Sessions a week must be a whole number from 1 to {MAX_PER_WEEK}.")
                 continue
+            per_day = parse_whole(row["per_day"], 1, PERIODS) if row["per_day"] else None
+            if row["per_day"] and per_day is None:
+                problem(where, f"Sessions a day must be a whole number from 1 to {PERIODS}.")
             names = self.load_sections(where, row["sections"])
             if not names:
                 continue
@@ -184,7 +187,8 @@ class ScheduleFile:
                     problem(where, f"{name} already has {subject}, with {taken['teacher']}.")
                     continue
                 self.assignments[(name, subject)] = {"section": name, "subject": subject, "teacher": teacher,
-                                                     "per_week": per_week, "days": [], "days_must": True, "where": where}
+                                                     "per_week": per_week, "per_day": per_day, "days": [], "days_must": True,
+                                                     "where": where}
         if not self.assignments and not self.errors:
             problem(("load", None), "There are no subjects.")
 
@@ -335,6 +339,11 @@ class ScheduleFile:
                 if item["per_week"] > room:
                     problem(item["where"], f"{item['subject']} of {item['section']} needs {item['per_week']} periods on its "
                                            f"days, but {name} can only teach {room} then.")
+        for item in self.assignments.values():
+            days = len(item["days"]) if item["days"] and item["days_must"] else DAYS
+            if item["per_day"] and item["per_week"] > item["per_day"] * days:
+                problem(item["where"], f"{item['subject']} of {item['section']}: {item['per_week']} sessions a week do not fit "
+                                       f"on {days} days with {item['per_day']} a day.")
         subjects = list(dict.fromkeys(subject for _, subject in self.assignments))
         for names in (list(self.teachers), subjects):
             for index, name in enumerate(names):
@@ -346,7 +355,7 @@ class ScheduleFile:
         items = list(self.assignments.values())
         return {
             "sections": [{"name": name, "periods": sum(i["per_week"] for i in items if i["section"] == name),
-                          "subjects": [{"subject": i["subject"], "teacher": i["teacher"], "per_week": i["per_week"],
+                          "subjects": [{"subject": i["subject"], "teacher": i["teacher"], "per_week": i["per_week"], "per_day": i["per_day"],
                                         "days": i["days"], "days_must": i["days_must"]}
                                        for i in items if i["section"] == name]} for name in self.sections],
             "teachers": len(self.teachers),

@@ -113,3 +113,19 @@ def test_day_rules_and_long_subjects():
     # Without the last period, 18 do not fit on three days: said before the search
     teachers[1]["blocked"] = blocked
     assert any(p["kind"] == "days_full" for p in generate(assignments, teachers, PERIODS, steps=100)["problems"])
+
+
+def test_sessions_a_day_put_a_subject_on_fewer_days():
+    assignments, teachers = small_case()
+    for item in assignments:
+        if item["subject"] in ("PE", "ENG"):
+            item["per_day"] = 2  # PE is 2 a week: one day; ENG is 4 a week: two days
+    for seed in range(1, 4):
+        slots = generate(assignments, teachers, PERIODS, seed=seed, restarts=2, steps=8000)["slots"]
+        assert check(slots, assignments, teachers, PERIODS) == []
+        for section in (1, 2, 3):
+            pe, eng = ([slot[1:3] for slot in slots if slot[0] == section and slot[3] == name] for name in ("PE", "ENG"))
+            assert len({day for day, _ in pe}) == 1 and abs(pe[0][1] - pe[1][1]) == 1  # back to back
+            assert len({day for day, _ in eng}) == 2
+    apart = [(1, 0, 0, "PE", 4), (1, 3, 0, "PE", 4)]
+    assert any(p["kind"] == "too_many_days" for p in check(apart, assignments, teachers, PERIODS))

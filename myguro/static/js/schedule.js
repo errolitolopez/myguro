@@ -269,7 +269,7 @@ function renderAssignmentSection() {
   if (data.sections.some((section) => String(section.id) === keep)) select.value = keep;
 }
 
-// One editable row: subject, teacher, periods a week, Save (and Delete for a saved one)
+// One editable row: subject, teacher, periods a week, sessions a day, Save (and Delete for a saved one)
 function assignmentRow(assignment) {
   const row = el("div", "row g-2 align-items-center mb-2");
   const subject = el("input", "form-control");
@@ -289,22 +289,27 @@ function assignmentRow(assignment) {
   perWeek.placeholder = t("Periods");
   perWeek.setAttribute("aria-label", t("Periods a week"));
   perWeek.value = assignment ? assignment.per_week : "";
+  const perDay = el("select", "form-select");
+  perDay.setAttribute("aria-label", t("Sessions a day"));
+  perDay.append(new Option(t("Any a day"), ""), ...data.periods.map((_, index) => new Option(t("{count} a day", { count: index + 1 }), index + 1)));
+  perDay.value = assignment && assignment.per_day ? String(assignment.per_day) : "";
   const save = el("button", `btn btn-outline-success bi ${assignment ? "bi-check-lg" : "bi-plus-lg"}`, assignment ? t("Save") : t("Add"));
   save.type = "button";
   save.addEventListener("click", () => run(save, async () => {
     const body = { section_id: chosenSection(), subject: subject.value, teacher_id: Number(teacher.value) || null,
-      per_week: perWeek.value === "" ? null : Number(perWeek.value) };
+      per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null };
     if (!await send("/api/schedule/assignments", "PUT", body, "schedule-error")) return;
     await load();
+    if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
   }));
 
-  const columns = [[subject, "col-12 col-sm-3"], [teacher, "col-12 col-sm-4"], [perWeek, "col-6 col-sm-2"]];
+  const columns = [[subject, "col-12 col-lg-3"], [teacher, "col-12 col-lg-3"], [perWeek, "col-6 col-lg-2"], [perDay, "col-6 col-lg-2"]];
   columns.forEach(([input, width]) => {
     const cell = el("div", width);
     cell.append(input);
     row.append(cell);
   });
-  const actions = el("div", "col-6 col-sm-3 d-flex gap-2");
+  const actions = el("div", "col-12 col-lg-2 d-flex gap-2");
   actions.append(save);
   if (assignment) {
     const remove = el("button", "btn btn-outline-danger bi bi-trash");
@@ -337,7 +342,9 @@ function renderAssignments() {
   const total = periodsOf(sectionId);
   const note = el("div", `small mb-2 ${total > SLOTS_A_WEEK() ? "text-danger" : "text-body-secondary"}`,
     `${total} of ${SLOTS_A_WEEK()} periods a week used`);
-  byId("assignment-list").replaceChildren(note, ...mine.map(assignmentRow), assignmentRow(null));
+  const help = el("div", "small text-body-secondary mb-2",
+    t("Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day."));
+  byId("assignment-list").replaceChildren(note, help, ...mine.map(assignmentRow), assignmentRow(null));
 }
 
 byId("assignment-section").addEventListener("change", renderAssignments);

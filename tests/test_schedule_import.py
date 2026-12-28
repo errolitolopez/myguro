@@ -13,7 +13,7 @@ def rows(**changes):
         "load": [
             {"teacher": "Cruz", "subject": "Capstone", "grade": 12, "count": 2, "per_week": 4, "sections": "12-A, 12- b"},
             {"subject": "Research", "grade": 12, "count": 1, "per_week": 5, "sections": "12-A"},  # Cruz again
-            {"teacher": "REYES", "subject": "PEH", "grade": 12, "count": 2, "per_week": 2, "sections": "ALL GRADE 12 SECTIONS"}],
+            {"teacher": "REYES", "subject": "PEH", "grade": 12, "count": 2, "per_week": 2, "sections": "ALL GRADE 12 SECTIONS", "per_day": 2}],
         "sections": [
             {"section": "12-A", "grade": 12, "strand": "STEM", "room": 101, "adviser": "Cruz, Ana", "subjects": "CAPSTONE, RESEARCH, PEH"},
             {"section": "12-B", "grade": 12, "strand": "HUMSS", "room": 102, "subjects": "CAPSTONE, PEH"}],
@@ -52,7 +52,7 @@ def test_checking_saves_nothing_and_importing_replaces_everything(admin):
     section = next(s["id"] for s in data["sections"] if s["name"] == "12-B")
     grid = admin.get(f"/api/schedule/sections/{section}/grid").get_json()["rows"]
     peh = [(day, period) for period, row in enumerate(grid) for day, cell in enumerate(row) if cell and cell["subject"] == "PEH"]
-    assert len(peh) == 2 and all(day in (3, 4) for day, _ in peh)
+    assert len(peh) == 2 and peh[0][0] == peh[1][0] and peh[0][0] in (3, 4)  # 2 sessions a day: on one day
     free = next((0, period) for period in range(6) if grid[period][0] is None)
     assert admin.post("/api/schedule/swap", json={"section_id": section, "a": peh[0], "b": free}).status_code == 400
 
@@ -67,7 +67,7 @@ def test_the_downloaded_data_imports_to_the_same_data(admin):
     def plain(data):
         teachers = {item["id"]: item["name"] for item in data["teachers"]}
         sections = {item["id"]: item["name"] for item in data["sections"]}
-        return (sorted((sections[a["section_id"]], a["subject"], teachers[a["teacher_id"]], a["per_week"], a["days"], a["days_must"])
+        return (sorted((sections[a["section_id"]], a["subject"], teachers[a["teacher_id"]], a["per_week"], a["days"], a["days_must"], a["per_day"])
                        for a in data["assignments"]),
                 [{**item, "id": 0} for item in data["sections"]], [{**item, "id": 0} for item in data["teachers"]])
 
@@ -113,3 +113,14 @@ def test_other_class_hours_and_other_files_are_refused(admin):
     # The blank form only has example rows, which are skipped
     blank = send(admin, admin.get("/schedule/form.xlsx").data).get_json()
     assert blank["errors"] and blank["built"] is None
+
+
+def test_a_form_from_before_the_sessions_a_day_column_still_imports(admin):
+    book = load_workbook(io.BytesIO(schedule_xlsx_bytes(rows())))
+    page = book["1. Teaching load"]
+    page.unmerge_cells("A2:I2")
+    page.delete_cols(9)
+    output = io.BytesIO()
+    book.save(output)
+    assert send(admin, output.getvalue()).get_json()["errors"] == []
+    assert {a["per_day"] for a in admin.get("/api/schedule").get_json()["assignments"]} == {None}
