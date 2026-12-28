@@ -244,7 +244,8 @@ CREATE TABLE IF NOT EXISTS schedule_sections (
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- "12-STEM Ingenuity"
     grade TEXT NOT NULL DEFAULT '',
     room TEXT NOT NULL DEFAULT '',              -- the section's own room, so rooms never clash
-    adviser TEXT NOT NULL DEFAULT ''
+    adviser TEXT NOT NULL DEFAULT '',
+    strand TEXT NOT NULL DEFAULT ''             -- "HUMSS"; a day rule in the Excel file can name a strand
 );
 
 CREATE TABLE IF NOT EXISTS schedule_teachers (
@@ -270,6 +271,8 @@ CREATE TABLE IF NOT EXISTS schedule_assignments (
     subject TEXT NOT NULL,                      -- the short name, "PHILO"
     teacher_id INTEGER NOT NULL REFERENCES schedule_teachers (id),
     per_week INTEGER NOT NULL,
+    days TEXT NOT NULL DEFAULT '',              -- "0,1,2" = Monday to Wednesday; '' = any day
+    days_must INTEGER NOT NULL DEFAULT 1,       -- 1 = on no other day; 0 = those days first, then the others
     UNIQUE (section_id, subject)
 );
 
@@ -281,6 +284,13 @@ CREATE TABLE IF NOT EXISTS schedule_slots (
     subject TEXT NOT NULL,
     teacher_id INTEGER NOT NULL REFERENCES schedule_teachers (id),
     PRIMARY KEY (section_id, day, period)
+);
+
+-- What the Word files of the schedule need: 'details' (the teachers' details, signatories and subject names, as JSON) and
+-- 'letterhead' (a .docx with only the school's header and footer). Teachers are found by name, so a new import keeps them.
+CREATE TABLE IF NOT EXISTS schedule_word (
+    key TEXT PRIMARY KEY,
+    content BLOB NOT NULL
 );
 
 -- The activity log: who did what, newest last. Nothing edits a row; the oldest are deleted when the

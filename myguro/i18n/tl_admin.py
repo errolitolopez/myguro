@@ -233,11 +233,12 @@ ADMIN = {
     "There are six periods a day, 6:00 to 11:15. Afternoon periods are not available yet.": "Anim na period sa isang araw, 6:00 hanggang 11:15. Wala pang mga period sa hapon.",
     "This is new and still being tested. Look over the timetable before you publish it.": "Bago ito at sinusubukan pa. Suriin ang timetable bago mo ito ilathala.",
     "Tick the periods this teacher is not available.": "I-tick ang mga period na hindi available ang teacher na ito.",
-    "You can not download or print the timetable yet.": "Hindi mo pa puwedeng i-download o i-print ang timetable.",
     " Check these:": " Suriin ang mga ito:",
     "Account {username}": "Account {username}",
     "Add a section first.": "Magdagdag muna ng section.",
     "Build a new schedule? The current one, with any swaps, is replaced.": "Mag-build ng bagong schedule? Papalitan ang kasalukuyan, kasama ang anumang swap.",
+    "Only on {days}": "{days} lang",
+    "On {days} first, then the other days": "{days} muna, tapos ang ibang araw",
     "Build the schedule first": "I-build muna ang schedule",
     "Built: {periods} placed.": "Na-build: {periods} ang nailagay.",
     "Choose a section or a teacher": "Pumili ng section o teacher",
@@ -291,11 +292,63 @@ ADMIN = {
     "Could not load the feedback.": "Hindi na-load ang feedback.",
     "Nobody has given feedback yet.": "Wala pang nagbigay ng feedback.",
     "Nobody rated this yet": "Wala pang nag-rate nito",
+    # --- Schedule Word files window ---
+    "Download as Word":
+        "I-download bilang Word",
+    "Teachers' program":
+        "Program ng mga teacher",
+    "Class program":
+        "Program ng class",
+    "Upload":
+        "I-upload",
+    "Anything missing is a gray placeholder to fill in with Word. For the photo, right-click it and choose Change Picture.":
+        "Gray na placeholder ang anumang kulang, na pupunan sa Word. Para sa litrato, i-right-click ito at piliin ang Change Picture.",
+    "Details (Excel)":
+        "Mga detalye (Excel)",
+    "Letterhead (Word)":
+        "Letterhead (Word)",
+    "Positions, signatories, the term and subject names. This does not change the timetable.":
+        "Mga posisyon, pipirma, term at pangalan ng subject. Hindi nito binabago ang timetable.",
+    "Download the details form":
+        "I-download ang form ng mga detalye",
+    "Any school Word file with the header and footer. Only those are kept, not its text or photos.":
+        "Kahit anong Word file ng school na may header at footer. Iyon lang ang itatago, hindi ang text o mga litrato.",
+    "Saved for {count} of {total} teachers.":
+        "Naka-save para sa {count} sa {total} na teacher.",
+    "Uploaded.":
+        "Na-upload na.",
+    "Not uploaded yet.":
+        "Hindi pa na-upload.",
+    # --- Schedule import window ---
+    "Import schedule from Excel":
+        "I-import ang schedule mula sa Excel",
+    "Download the form and fill it in, or download the current data to change it.":
+        "I-download ang form at sagutan ito, o i-download ang kasalukuyang data para baguhin ito.",
+    "Blank form":
+        "Blangkong form",
+    "Current data":
+        "Kasalukuyang data",
+    ". Nothing is saved until you press Import and build.":
+        ". Walang mase-save hangga't hindi mo pinipindot ang Import and build.",
+    "Import and build":
+        "I-import at i-build",
+    "Please check these":
+        "Paki-check ang mga ito",
+    "{sheet}, row {row}: {message}":
+        "{sheet}, row {row}: {message}",
+    "No MyGuro account linked, so they can not see their schedule yet: {names}":
+        "Walang naka-link na MyGuro account, kaya hindi pa nila makikita ang schedule nila: {names}",
+    "Ready to import: {sections}, {teachers}, {periods} a week.":
+        "Handa nang i-import: {sections}, {teachers}, {periods} sa isang linggo.",
+    "Replace all the sections, teachers, subjects and the timetable on this page?":
+        "Palitan ang lahat ng section, teacher, subject at ang timetable sa page na ito?",
     # --- Schedule problems (the admin reads these under the timetable) ---
     "A section has a free period between two lessons.": "May libreng period ang isang section sa pagitan ng dalawang aralin.",
     "A section has {total} periods a week but only {value} fit.": "May {total} na period sa isang linggo ang isang section pero {value} lang ang kasya.",
     "A teacher has a long gap between two classes.": "May mahabang gap ang isang teacher sa pagitan ng dalawang class.",
     "A teacher has {total} periods a week to teach but only {room} are open.": "May {total} na period sa isang linggo na ituturo ang isang teacher pero {room} lang ang bukas.",
+    "{value} needs {value2} periods on its days but only {open_slots} are open.": "Kailangan ng {value} ng {value2} na period sa mga araw nito pero {open_slots} lang ang bukas.",
+    "{subject} is on a day it is not allowed on.": "Nasa araw na hindi puwede ang {subject}.",
     "A teacher is in two classes at the same time.": "Nasa dalawang class ang isang teacher nang sabay.",
     "A teacher is placed in a period they cannot teach.": "Nailagay ang isang teacher sa period na hindi siya puwedeng magturo.",
     "A teacher teaches more periods in a day than allowed.": "Mas maraming period ang itinuturo ng isang teacher sa isang araw kaysa sa pinapayagan.",

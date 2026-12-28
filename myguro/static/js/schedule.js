@@ -113,7 +113,7 @@ function renderSections() {
     row.type = "button";
     const left = el("div");
     left.append(el("div", "fw-semibold", section.name),
-      el("div", "small text-body-secondary", [section.grade && t("Grade {grade}", { grade: section.grade }), section.room && t("Room {room}", { room: section.room }),
+      el("div", "small text-body-secondary", [section.grade && t("Grade {grade}", { grade: section.grade }), section.strand, section.room && t("Room {room}", { room: section.room }),
         section.adviser].filter(Boolean).join(" · ")));
     const total = periodsOf(section.id);
     const badge = el("span", `badge ${total > SLOTS_A_WEEK() ? "text-bg-danger" : "text-bg-secondary"}`,
@@ -316,7 +316,14 @@ function assignmentRow(assignment) {
     actions.append(remove);
   }
   row.append(actions);
+  if (assignment && assignment.days.length) row.append(el("div", "col-12 small text-body-secondary mt-1", daysNote(assignment)));
   return row;
+}
+
+// daysNote({days: [0, 1, 2], days_must: true}) -> "Only on Mon, Tue, Wed" (the rule comes from the Excel file)
+function daysNote(assignment) {
+  const days = assignment.days.map((day) => data.days[day].slice(0, 3)).join(", ");
+  return assignment.days_must ? t("Only on {days}", { days }) : t("On {days} first, then the other days", { days });
 }
 
 function renderAssignments() {
@@ -353,10 +360,15 @@ byId("generate-button").addEventListener("click", () => {
     const answer = await send("/api/schedule/generate", "POST", {}, "schedule-error");
     if (!answer) return;
     await load();
-    const lines = [...answer.unplaced.map((line) => t("Not placed: {line}", { line })), ...answer.problems];
-    showResult(t("Built: {periods} placed.", { periods: plural(answer.placed, "period") }) + (lines.length ? t(" Check these:") : ""), lines);
+    showBuilt(answer);
   });
 });
+
+// What the build placed, and the lessons it could not place
+function showBuilt(answer) {
+  const lines = [...answer.unplaced.map((line) => t("Not placed: {line}", { line })), ...answer.problems];
+  showResult(t("Built: {periods} placed.", { periods: plural(answer.placed, "period") }) + (lines.length ? t(" Check these:") : ""), lines);
+}
 
 byId("publish-button").addEventListener("click", () => run(byId("publish-button"), async () => {
   if (!await send("/api/schedule/published", "PUT", { published: !data.published }, "schedule-error")) return;

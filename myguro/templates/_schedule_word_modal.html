@@ -1,0 +1,54 @@
+<!-- Word files of the timetable: download the teachers' program or the class program; below, the details and the
+     letterhead they use. Anything missing is a [placeholder] in the file. -->
+<div class="modal fade" id="schedule-word-modal" tabindex="-1" aria-labelledby="schedule-word-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="schedule-word-title">{{ _("Download as Word") }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _("Close") }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label for="word-teacher" class="form-label fw-semibold">{{ _("Teachers' program") }}</label>
+          <div class="d-flex gap-2">
+            <select id="word-teacher" class="form-select"></select>
+            <a id="word-teacher-link" class="btn btn-success text-nowrap bi bi-download" href="{{ url_for('schedule.teachers_word') }}"> {{ _("Download") }}</a>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label for="word-section" class="form-label fw-semibold">{{ _("Class program") }}</label>
+          <div class="d-flex gap-2">
+            <select id="word-section" class="form-select"></select>
+            <a id="word-section-link" class="btn btn-success text-nowrap bi bi-download" href="{{ url_for('schedule.sections_word') }}"> {{ _("Download") }}</a>
+          </div>
+        </div>
+        <p class="small text-body-secondary">{{ _("Anything missing is a gray placeholder to fill in with Word. For the photo, right-click it and choose Change Picture.") }}</p>
+
+        <hr>
+        <div class="mb-3">
+          <label for="word-details-file" class="form-label fw-semibold">{{ _("Details (Excel)") }}</label>
+          <div id="word-details-status" class="small text-body-secondary mb-2"></div>
+          <div class="d-flex gap-2">
+            <input id="word-details-file" type="file" class="form-control"
+                   accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            <button id="word-details-button" type="button" class="btn btn-outline-success text-nowrap bi bi-upload">{{ _("Upload") }}</button>
+          </div>
+          <div class="form-text">{{ _("Positions, signatories, the term and subject names. This does not change the timetable.") }}
+            <a href="{{ url_for('schedule.word_details_form') }}">{{ _("Download the details form") }}</a></div>
+        </div>
+        <div>
+          <label for="word-letterhead-file" class="form-label fw-semibold">{{ _("Letterhead (Word)") }}</label>
+          <div id="word-letterhead-status" class="small text-body-secondary mb-2"></div>
+          <div class="d-flex gap-2">
+            <input id="word-letterhead-file" type="file" class="form-control"
+                   accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <button id="word-letterhead-button" type="button" class="btn btn-outline-success text-nowrap bi bi-upload">{{ _("Upload") }}</button>
+          </div>
+          <div class="form-text">{{ _("Any school Word file with the header and footer. Only those are kept, not its text or photos.") }}</div>
+        </div>
+        <div id="schedule-word-error" class="alert alert-danger py-2 mt-3 mb-0 d-none" role="alert"></div>
+        <ul id="schedule-word-problems" class="small text-danger mt-2 mb-0 d-none"></ul>
+      </div>
+    </div>
+  </div>
+</div>

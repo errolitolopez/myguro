@@ -1,9 +1,14 @@
 """The schedule generator: the admin's setup and timetable pages, and each teacher's own schedule."""
 
-from flask import Blueprint, jsonify, render_template, request
+import io
+
+from flask import Blueprint, jsonify, render_template, request, send_file
 
 from myguro.database import get_db
-from myguro.services import ScheduleService
+from myguro.errors import ValidationError, say
+from myguro.schedule_excel import (WORD_SHEETS, read_schedule_file, schedule_xlsx_bytes, titles,
+                                   word_details_xlsx_bytes)
+from myguro.services import ScheduleService, ScheduleWordService
 from myguro.web.security import current_user, json_body, role_required_api, role_required_page
 
 bp = Blueprint("schedule", __name__)
@@ -11,6 +16,10 @@ bp = Blueprint("schedule", __name__)
 
 def service():
     return ScheduleService(get_db(), current_user())
+
+
+def word_service():
+    return ScheduleWordService(get_db(), current_user())
 
 
 @bp.get("/schedule")
@@ -23,6 +32,100 @@ def admin_page():
 @role_required_page("teacher")
 def my_page():
     return render_template("my_schedule.html", user=current_user())
+
+
+def excel_answer(content, name):
+    return send_file(io.BytesIO(content), as_attachment=True, download_name=name,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.get("/schedule/form.xlsx")
+@role_required_page("admin")
+def blank_form():
+    """The Excel form to fill in, with example rows."""
+    return excel_answer(schedule_xlsx_bytes(), "MyGuro schedule form.xlsx")
+
+
+@bp.get("/schedule/data.xlsx")
+@role_required_page("admin")
+def current_data():
+    """The current sections, teachers and subjects in the same form, to edit and import again."""
+    return excel_answer(schedule_xlsx_bytes(service().export_rows()), "MyGuro schedule data.xlsx")
+
+
+@bp.post("/api/schedule/import")
+@role_required_api("admin")
+def api_import():
+    """Replace the schedule data with an uploaded .xlsx (form field "file") and build. dry_run=1 only checks it."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose an Excel file (.xlsx).")
+    rows, ignored = read_schedule_file(upload.read())
+    result = service().import_file(rows, titles(), dry_run=request.form.get("dry_run") == "1")
+    result["warnings"] += [{"sheet": sheet, "row": None, "message": "This sheet is not read. Use Teacher limits or Section rules."}
+                           for sheet in ignored]
+    for problem in result["errors"] + result["warnings"]:  # data, not raised errors: say them in the person's language
+        problem["message"] = say(problem["message"])
+    return jsonify(result)
+
+
+# --- the Word files ---
+
+def word_answer(content, name):
+    return send_file(io.BytesIO(content), as_attachment=True, download_name=name,
+                     mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+
+
+@bp.get("/schedule/teachers.docx")
+@role_required_page("admin")
+def teachers_word():
+    """The teachers' program: a page per teacher, or only ?id=."""
+    return word_answer(word_service().teachers_docx(request.args.get("id", type=int)), "Teachers program.docx")
+
+
+@bp.get("/schedule/sections.docx")
+@role_required_page("admin")
+def sections_word():
+    """The class program: a page per section, or only ?id=."""
+    return word_answer(word_service().sections_docx(request.args.get("id", type=int)), "Class program.docx")
+
+
+@bp.get("/schedule/word-details.xlsx")
+@role_required_page("admin")
+def word_details_form():
+    """The details the Word files need (Excel), with the teachers and subjects of the schedule and what is saved."""
+    return excel_answer(word_details_xlsx_bytes(word_service().details_rows()), "MyGuro Word details.xlsx")
+
+
+@bp.get("/api/schedule/word")
+@role_required_api("admin")
+def api_word_status():
+    return jsonify(word_service().status())
+
+
+@bp.post("/api/schedule/word/details")
+@role_required_api("admin")
+def api_word_details():
+    """Save the details from an uploaded .xlsx (form field "file")."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose an Excel file (.xlsx).")
+    rows, _ = read_schedule_file(upload.read(), WORD_SHEETS)
+    result = word_service().save_details(rows, titles(WORD_SHEETS))
+    for problem in result["errors"]:
+        problem["message"] = say(problem["message"])
+    return jsonify(result)
+
+
+@bp.post("/api/schedule/word/letterhead")
+@role_required_api("admin")
+def api_word_letterhead():
+    """Save the header and footer of an uploaded .docx (form field "file") for the Word files."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        raise ValidationError("Choose a Word file (.docx).")
+    word_service().save_letterhead(upload.read())
+    return jsonify(ok=True)
 
 
 @bp.get("/api/schedule")

@@ -27,6 +27,14 @@ class ScheduleRepository(Repository):
         self.execute("DELETE FROM schedule_assignments WHERE section_id = ?", (section_id,))
         self.execute("DELETE FROM schedule_sections WHERE id = ?", (section_id,))
 
+    def set_strand(self, section_id, strand):
+        self.execute("UPDATE schedule_sections SET strand = ? WHERE id = ?", (strand, section_id))
+
+    def clear(self):
+        """Delete all of it: the timetable, the subjects, the teachers and the sections (an import replaces them)."""
+        for table in ("schedule_slots", "schedule_assignments", "schedule_blocked", "schedule_teachers", "schedule_sections"):
+            self.execute(f"DELETE FROM {table}")
+
     # --- teachers
     def teachers(self):
         return self.all("SELECT * FROM schedule_teachers ORDER BY name COLLATE NOCASE")
@@ -89,8 +97,23 @@ class ScheduleRepository(Repository):
         return self.value("SELECT id FROM schedule_assignments WHERE section_id = ? AND subject = ?",
                           (section_id, subject))
 
+    def set_days(self, assignment_id, days, must):
+        """The days (0-4) a subject may be on (must), or should be on first (not must); none = any day."""
+        self.execute("UPDATE schedule_assignments SET days = ?, days_must = ? WHERE id = ?",
+                     (",".join(str(day) for day in sorted(days)), int(must), assignment_id))
+
     def delete_assignment(self, assignment_id):
         self.execute("DELETE FROM schedule_assignments WHERE id = ?", (assignment_id,))
+
+    # --- the Word files
+    def word(self, key):
+        """The saved 'details' (text) or 'letterhead' (bytes), or None."""
+        row = self.one("SELECT content FROM schedule_word WHERE key = ?", (key,))
+        return row["content"] if row else None
+
+    def set_word(self, key, content):
+        self.execute("INSERT INTO schedule_word (key, content) VALUES (?, ?) "
+                     "ON CONFLICT (key) DO UPDATE SET content = excluded.content", (key, content))
 
     # --- the built timetable
     def slots(self):

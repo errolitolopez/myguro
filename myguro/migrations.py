@@ -136,6 +136,11 @@ def copy_old_rows(db, table):
 def add_missing_columns(db):
     """CREATE TABLE IF NOT EXISTS skips tables that already exist, so new columns are
     added here for databases created before the column existed."""
+    if "strand" not in [row["name"] for row in db.execute("PRAGMA table_info(schedule_sections)")]:
+        db.execute("ALTER TABLE schedule_sections ADD COLUMN strand TEXT NOT NULL DEFAULT ''")
+    if "days" not in [row["name"] for row in db.execute("PRAGMA table_info(schedule_assignments)")]:
+        db.execute("ALTER TABLE schedule_assignments ADD COLUMN days TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE schedule_assignments ADD COLUMN days_must INTEGER NOT NULL DEFAULT 1")
     user_columns = [row["name"] for row in db.execute("PRAGMA table_info(users)")]
     if "last_login_at" not in user_columns:
         db.execute("ALTER TABLE users ADD COLUMN last_login_at TEXT")

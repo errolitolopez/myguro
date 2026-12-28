@@ -1,6 +1,7 @@
 import random
 
 from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, generate)
+from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
 from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
 from myguro.repositories import ScheduleRepository
@@ -10,7 +11,12 @@ PUBLISHED_KEY = "schedule_published"
 MAX_GAP_KEY = "schedule_max_gap"
 MAX_PER_DAY_KEY = "schedule_max_per_day"
 # A swap that breaks one of these is refused; the other broken rules are only warned about.
-HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day")
+HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day")
+
+
+def days_of(row):
+    """The days in an assignment's row, "0,1,2" -> [0, 1, 2]."""
+    return [int(day) for day in row["days"].split(",") if day]
 
 
 def period_label(index):
@@ -53,7 +59,8 @@ class ScheduleService(Service):
         """The assignments and teachers in the shapes the generator and the checker take."""
         blocked = self.schedule.blocked()
         assignments = [{"section_id": row["section_id"], "subject": row["subject"], "teacher_id": row["teacher_id"],
-                        "per_week": row["per_week"]} for row in self.schedule.assignments()]
+                        "per_week": row["per_week"], "days": days_of(row), "days_must": bool(row["days_must"])}
+                       for row in self.schedule.assignments()]
         teachers = {row["id"]: {"blocked": set(blocked.get(row["id"], [])), "max_gap": row["max_gap"],
                                 "max_per_day": row["max_per_day"]} for row in self.schedule.teachers()}
         return assignments, teachers
@@ -71,10 +78,11 @@ class ScheduleService(Service):
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         return {
             "sections": [{"id": row["id"], "name": row["name"], "grade": row["grade"], "room": row["room"],
-                          "adviser": row["adviser"]} for row in self.schedule.sections()],
+                          "adviser": row["adviser"], "strand": row["strand"]} for row in self.schedule.sections()],
             "teachers": [self.teacher_json(row, blocked) for row in self.schedule.teachers()],
             "assignments": [{"id": row["id"], "section_id": row["section_id"], "subject": row["subject"],
-                             "teacher_id": row["teacher_id"], "per_week": row["per_week"]}
+                             "teacher_id": row["teacher_id"], "per_week": row["per_week"], "days": days_of(row),
+                             "days_must": bool(row["days_must"])}
                             for row in self.schedule.assignments()],
             "accounts": [dict(row) for row in self.schedule.teacher_accounts()],
             "rules": self.rules(),
@@ -86,8 +94,11 @@ class ScheduleService(Service):
         }
 
     def describe(self, problem, names):
-        """A problem for the admin to read, with the teacher's name and the day when it has them."""
+        """A problem for the admin to read, with the section's or teacher's name and the day when it has them."""
         text = say(problem["message"])  # in the admin's language
+        section = self.schedule.section(problem["section_id"]) if "section_id" in problem else None
+        if section:
+            text = f"{section['name']}: {text}"
         if problem.get("teacher_id") in names:
             text = f"{names[problem['teacher_id']]}: {text}"
         if "day" in problem:
@@ -193,6 +204,82 @@ class ScheduleService(Service):
         self.log("schedule.assignment_deleted", "settings", f"Removed {row['subject']} from a schedule section.")
         self.commit()
 
+    # --- the Excel file ------------------------------------------------------------------------------
+
+    def import_file(self, rows, titles, dry_run):
+        """Replace all the schedule data with an Excel file's (rows from read_schedule_file) and build the timetable.
+        dry_run only checks it. Any error: nothing is saved. Returns {"errors", "warnings", "summary", "built"}."""
+        accounts = {row["username"].lower(): row["id"] for row in self.schedule.teacher_accounts()}
+        file = ScheduleFile(rows, titles, accounts)
+        self.keep_links(file.teachers, set(accounts.values()))
+        answer = {"errors": file.errors, "warnings": file.warnings, "summary": None, "built": None}
+        if file.errors:
+            return answer
+        answer["summary"] = file.summary()
+        if dry_run:
+            return answer
+        self.schedule.clear()
+        section_ids, teacher_ids = {}, {}
+        for name, item in file.sections.items():
+            section_ids[name] = self.schedule.add_section(name, item["grade"], item["room"], item["adviser"])
+            self.schedule.set_strand(section_ids[name], item["strand"])
+        for name, item in file.teachers.items():
+            teacher_ids[name] = self.schedule.add_teacher(name, item["user_id"], item["max_gap"], item["max_per_day"])
+            self.schedule.set_blocked(teacher_ids[name], sorted(item["blocked"]))
+        for item in file.assignments.values():
+            assignment_id = self.schedule.set_assignment(section_ids[item["section"]], item["subject"],
+                                                         teacher_ids[item["teacher"]], item["per_week"])
+            self.schedule.set_days(assignment_id, item["days"], item["days_must"])
+        self.log("schedule.imported", "settings", f"Imported the schedule from Excel: {len(section_ids)} sections, "
+                 f"{len(teacher_ids)} teachers.")
+        answer["built"] = self.generate()  # commits, so the data and its timetable are saved together
+        return answer
+
+    def keep_links(self, teachers, active):
+        """A teacher with no username in the file keeps the account linked to the same name now."""
+        used = {item["user_id"] for item in teachers.values()}
+        for row in self.schedule.teachers():
+            item = teachers.get(tidy(row["name"]))
+            if item and item["user_id"] is None and row["user_id"] in active and row["user_id"] not in used:
+                item["user_id"] = row["user_id"]
+                used.add(row["user_id"])
+
+    def export_rows(self):
+        """The current sections, teachers and subjects as the rows of the Excel file (see schedule_excel.SHEETS)."""
+        sections = {row["id"]: row for row in self.schedule.sections()}
+        teachers = {row["id"]: row for row in self.schedule.teachers()}
+        usernames = {row["id"]: row["username"] for row in self.schedule.teacher_accounts()}
+        blocked = self.schedule.blocked()
+        subjects, load, rules = {}, {}, {}
+        for row in self.schedule.assignments():
+            section, days = sections[row["section_id"]], tuple(days_of(row))
+            subjects.setdefault(section["id"], []).append(row["subject"])
+            key = (teachers[row["teacher_id"]]["name"], row["subject"], section["grade"], row["per_week"])
+            load.setdefault(key, []).append(section["name"])
+            if days:
+                rules.setdefault((row["subject"], days, row["days_must"]), []).append(section["name"])
+        limits = []
+        for row in teachers.values():
+            days = {}
+            for day, period in blocked.get(row["id"], []):
+                days.setdefault(f"day{day}", []).append(str(period + 1))
+            if days or row["max_per_day"] is not None or row["max_gap"] is not None or row["user_id"] in usernames:
+                limits.append({"teacher": row["name"], "max_per_day": row["max_per_day"], "max_gap": row["max_gap"],
+                               "username": usernames.get(row["user_id"]),
+                               **{day: "All" if len(periods) == len(PERIOD_TIMES) else ", ".join(periods)
+                                  for day, periods in days.items()}})
+        return {
+            "load": [{"teacher": teacher, "subject": subject, "grade": grade, "count": len(names), "per_week": per_week,
+                      "minutes": PERIOD_MINUTES, "sections": ", ".join(names)}
+                     for (teacher, subject, grade, per_week), names in sorted(load.items())],
+            "sections": [{"section": row["name"], "grade": row["grade"], "strand": row["strand"], "room": row["room"],
+                          "adviser": row["adviser"], "subjects": ", ".join(subjects.get(row["id"], []))}
+                         for row in sections.values()],
+            "limits": limits,
+            "rules": [{"target": ", ".join(names), "subject": subject, "days": ", ".join(DAY_NAMES[day][:3] for day in days),
+                       "mode": "Must" if must else "Prefer"} for (subject, days, must), names in rules.items()],
+        }
+
     # --- building and changing the timetable ------------------------------------------------------
 
     def generate(self, data=None):
@@ -222,7 +309,7 @@ class ScheduleService(Service):
     def swap(self, data):
         """Swap what two periods of one section hold, as {section_id, a: [day, period], b: [day, period]}. A free
         period can be swapped with a lesson (it moves there). Refused when a teacher would be in two places, in a
-        period they cannot teach, or over their limit a day; other broken rules come back as warnings."""
+        period they cannot teach, or over their limit a day, or a subject on a day it is not allowed on; other broken rules come back as warnings."""
         section = self.require_section(data.get("section_id"))
         cells = []
         for key in ("a", "b"):
