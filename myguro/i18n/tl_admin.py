@@ -372,6 +372,7 @@ ADMIN = {
     "Any": "Kahit ilan",
     "Any period": "Kahit anong period",
     "{days} first": "{days} muna",
+    "A subject has changes that are not saved. Build without them?": "May subject na may pagbabagong hindi pa naka-save. I-build nang wala ang mga ito?",
     "Other days too, if needed": "Sa ibang araw din, kung kailangan",
     "Only in periods {periods}": "Sa period {periods} lang",
     "Sessions a day": "Mga session sa isang araw",

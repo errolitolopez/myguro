@@ -246,8 +246,8 @@ MESSAGES = {
     "{value} of {value2} needs {value3} periods, but {name} can only teach {room} in its days and periods.":
         "Kailangan ng {value} ng {value2} ng {value3} na period, pero {room} lang ang kayang ituro ni {name} sa mga araw at period nito.",
     "Sessions a day must be a whole number from 1 to {PERIODS}.": "Ang mga session sa isang araw ay dapat buong numero mula 1 hanggang {PERIODS}.",
-    "{per_week} periods a week do not fit on {days} days with {per_day} a day.":
-        "Hindi kasya ang {per_week} na period sa isang linggo sa {days} araw kung {per_day} sa isang araw.",
+    "Not saved. {per_week} a week with {per_day} a day needs {value} days, but only {days} can be used. Choose a bigger number in A day, or more days.":
+        "Hindi na-save. Ang {per_week} sa isang linggo na {per_day} sa isang araw ay nangangailangan ng {value} araw, pero {days} lang ang puwede. Pumili ng mas malaking numero sa Sa isang araw, o dagdagan ang mga araw.",
     "{value} of {value2}: {value3} sessions a week do not fit on {days} days with {value4} a day.":
         "{value} ng {value2}: hindi kasya ang {value3} na session sa isang linggo sa {days} araw kung {value4} sa isang araw.",
     "{value} is on {days} days a week, it should be on {needed}.": "Nasa {days} araw sa isang linggo ang {value}, dapat ay {needed} lang.",

@@ -363,11 +363,16 @@ function assignmentRow(assignment) {
   save.type = "button";
   save.title = assignment ? t("Save") : t("Add");
   save.setAttribute("aria-label", assignment ? `${t("Save")}: ${assignment.subject}` : t("Add"));
+  // The problem is shown under this row: the page's own error box is at the top, out of sight from here
+  const error = el("div", "alert alert-danger py-2 mb-0 d-none");
+  error.id = `assignment-error-${assignment ? assignment.id : "new"}`;
+  error.setAttribute("role", "alert");
+  row.addEventListener("input", () => { row.dataset.unsaved = "1"; });
   save.addEventListener("click", () => run(save, async () => {
     const body = { section_id: chosenSection(), subject: subject.value, teacher_id: Number(teacher.value) || null,
       per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null,
       days: [...days.chosen], days_must: !daysFirst, periods: [...periods.chosen] };
-    if (!await send("/api/schedule/assignments", "PUT", body, "schedule-error")) return;
+    if (!await send("/api/schedule/assignments", "PUT", body, error.id)) return;
     await load();
     if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
   }));
@@ -390,7 +395,9 @@ function assignmentRow(assignment) {
     }));
     actions.append(remove);
   }
-  row.append(actions);
+  const problem = el("div", "col-12");
+  problem.append(error);
+  row.append(actions, problem);
   return row;
 }
 
@@ -431,6 +438,8 @@ byId("rules-form").addEventListener("submit", (event) => {
 });
 
 byId("generate-button").addEventListener("click", () => {
+  if (byId("assignment-list").querySelector("[data-unsaved]")
+    && !window.confirm(t("A subject has changes that are not saved. Build without them?"))) return;
   if (data.built && !window.confirm(t("Build a new schedule? The current one, with any swaps, is replaced."))) return;
   run(byId("generate-button"), async () => {
     const answer = await send("/api/schedule/generate", "POST", {}, "schedule-error");

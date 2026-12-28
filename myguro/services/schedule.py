@@ -1,6 +1,6 @@
 import random
 
-from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, generate)
+from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, days_needed, generate)
 from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
 from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_periods, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
@@ -206,7 +206,8 @@ class ScheduleService(Service):
         only = clean_periods(data) if "periods" in data else periods_of(before) if before else []
         days, day_size = len(chosen) if chosen and must else DAYS, len(only) or len(PERIOD_TIMES)
         if per_day and per_week > per_day * days:
-            raise ValidationError(f"{per_week} periods a week do not fit on {days} days with {per_day} a day.")
+            raise ValidationError(f"Not saved. {per_week} a week with {per_day} a day needs {days_needed(per_week, per_day)} days, "
+                                  f"but only {days} can be used. Choose a bigger number in A day, or more days.")
         if per_week > days * day_size:
             raise ValidationError(f"{per_week} periods a week do not fit in the days and periods you chose.")
         if per_day and min(per_day, per_week) > day_size:

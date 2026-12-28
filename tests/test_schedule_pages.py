@@ -183,6 +183,8 @@ def test_the_admin_chooses_the_days_of_a_subject(admin):
     assert put(days=[0, 1, 2, 3, 4]) == 200 and days() == ([], True)  # every day = any day
     for wrong in ({"days": [5]}, {"days": "Mon"}, {"days": [0], "per_week": 7}, {"days": [0], "per_day": 2}):
         assert put(**wrong) == 400, wrong
+    answer = admin.put("/api/schedule/assignments", json={**body, "per_week": 2, "per_day": 1, "days": [0]}).get_json()
+    assert "needs 2 days, but only 1 can be used" in answer["error"]
 
 
 def test_the_admin_chooses_the_periods_of_a_subject(admin):
