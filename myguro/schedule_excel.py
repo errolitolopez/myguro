@@ -147,11 +147,12 @@ SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20,
 EXAMPLES = {
     "load": [{"teacher": "DELA CRUZ (example)", "subject": "PHILO", "grade": 12, "count": 2, "per_week": 5,
               "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A, 12-SAMPLE B"},
-             {"subject": "CPAR", "grade": 12, "count": 1, "per_week": 4, "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A"}],
+             {"subject": "CPAR", "grade": 12, "count": 1, "per_week": 4, "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A",
+              "per_day": 2}],
     "sections": [{"section": "12-SAMPLE A (example)", "grade": 12, "strand": "HUMSS", "room": "101",
                   "adviser": "DELA CRUZ, JUAN", "subjects": "PHILO, CPAR"}],
     "limits": [{"teacher": "DELA CRUZ (example)", "day0": "6", "day4": "4-6", "max_per_day": 5}],
-    "rules": [{"target": "HUMSS (example)", "subject": "PHILO", "days": "Mon to Wed", "mode": "Must"}],
+    "rules": [{"target": "HUMSS (example)", "subject": "PHILO", "days": "Mon to Wed", "mode": "Must", "periods": "1-3"}],
 }
 
 
