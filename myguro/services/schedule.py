@@ -94,8 +94,11 @@ class ScheduleService(Service):
         }
 
     def describe(self, problem, names):
-        """A problem for the admin to read, with the teacher's name and the day when it has them."""
+        """A problem for the admin to read, with the section's or teacher's name and the day when it has them."""
         text = say(problem["message"])  # in the admin's language
+        section = self.schedule.section(problem["section_id"]) if "section_id" in problem else None
+        if section:
+            text = f"{section['name']}: {text}"
         if problem.get("teacher_id") in names:
             text = f"{names[problem['teacher_id']]}: {text}"
         if "day" in problem:
