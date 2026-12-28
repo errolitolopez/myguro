@@ -89,8 +89,8 @@ def test_the_login_page_shows_taglish_when_the_cookie_says_so():
     client.set_cookie("myguro-lang", "tl")
     taglish = client.get("/login").get_data(as_text=True)
     # The visible text changes (the Taglish page also carries the English sentence as a key in window.TEXT)
-    assert ">Forgot your password?<" in english and ">Nakalimutan mo ba ang password mo?<" not in english
-    assert ">Nakalimutan mo ba ang password mo?<" in taglish and ">Forgot your password?<" not in taglish
+    assert "> Trouble logging in?<" in english and "> Hirap mag-log in?<" not in english
+    assert "> Hirap mag-log in?<" in taglish and "> Trouble logging in?<" not in taglish
     assert '"Forgot your password?": "Nakalimutan mo ba ang password mo?"' in taglish
 
 
