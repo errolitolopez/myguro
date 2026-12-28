@@ -51,6 +51,17 @@ def clean_teacher(data):
             sorted(blocked))
 
 
+def clean_days(data):
+    """(sorted days 0-4 a subject belongs on, True when it may be on no other day). No days = any day."""
+    days = data.get("days")
+    if not isinstance(days, list):
+        raise ValidationError("Choose the days again.")
+    days = sorted({clean_whole(day, "Day", 0, DAYS - 1) for day in days})
+    if len(days) == DAYS:
+        days = []  # every day is the same as any day
+    return days, data.get("days_must") is not False or not days
+
+
 def clean_assignment(data):
     """(section id, subject, teacher id, periods a week, sessions a day or None). The subject is kept in capitals ("philo" -> "PHILO")."""
     return (clean_whole(data.get("section_id"), "Section", 1, 10**9),

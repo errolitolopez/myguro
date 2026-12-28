@@ -2,7 +2,7 @@ import random
 
 from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, generate)
 from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
-from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_section, clean_teacher
+from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
 from myguro.repositories import ScheduleRepository
 from myguro.services.base import Service
@@ -188,16 +188,24 @@ class ScheduleService(Service):
         self.commit()
 
     def set_assignment(self, data):
+        """Add a subject to a section or change it. Without "days" in data, the days it has now are kept. Returns the id."""
         section_id, subject, teacher_id, per_week, per_day = clean_assignment(data)
         section = self.require_section(section_id)
         self.require_teacher(teacher_id)
         before = self.schedule.assignment_of(section_id, subject)
-        days = len(days_of(before)) if before and before["days_must"] and before["days"] else DAYS
+        if "days" in data:
+            chosen, must = clean_days(data)
+        else:
+            chosen, must = (days_of(before), bool(before["days_must"])) if before else ([], True)
+        days = len(chosen) if chosen and must else DAYS
         if per_day and per_week > per_day * days:
             raise ValidationError(f"{per_week} periods a week do not fit on {days} days with {per_day} a day.")
+        if per_week > days * len(PERIOD_TIMES):
+            raise ValidationError(f"{per_week} periods a week do not fit on the days you chose.")
         assignment_id = self.schedule.set_assignment(section_id, subject, teacher_id, per_week, per_day)
+        self.schedule.set_days(assignment_id, chosen, must)
         # Its periods in the built timetable no longer match: they are dropped, so Generate refills them. When only the
-        # sessions a day changed they stay, and the page says what to move (or to build again)
+        # days or the sessions a day changed they stay, and the page says what to move (or to build again)
         if not before or (before["teacher_id"], before["per_week"]) != (teacher_id, per_week):
             self.schedule.delete_slots_of(section_id, subject)
         self.log("schedule.assignment_set", "settings", f"Set {subject} for {section['name']}: {per_week} periods a week.",

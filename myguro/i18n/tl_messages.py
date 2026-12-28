@@ -233,7 +233,9 @@ MESSAGES = {
     "Choose two periods.": "Pumili ng dalawang period.",
     "Teacher not found.": "Hindi nahanap ang teacher.",
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
-    # --- Schedule: sessions a day ---
+    # --- Schedule: days and sessions a day ---
+    "Choose the days again.": "Piliin ulit ang mga araw.",
+    "{per_week} periods a week do not fit on the days you chose.": "Hindi kasya ang {per_week} na period sa isang linggo sa mga araw na pinili mo.",
     "Sessions a day must be a whole number from 1 to {PERIODS}.": "Ang mga session sa isang araw ay dapat buong numero mula 1 hanggang {PERIODS}.",
     "{per_week} periods a week do not fit on {days} days with {per_day} a day.":
         "Hindi kasya ang {per_week} na period sa isang linggo sa {days} araw kung {per_day} sa isang araw.",

@@ -371,8 +371,11 @@ ADMIN = {
     "Any a day": "Kahit ilan sa isang araw",
     "{count} a day": "{count} sa isang araw",
     "Saved. Build the schedule again to use it.": "Na-save. I-build ulit ang schedule para magamit ito.",
-    "Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day.":
-        "Mga period sa isang linggo, tapos mga session sa isang araw: ang 2 period sa isang linggo na 2 sa isang araw ay parehong nasa iisang araw.",
+    "Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day. Under them, press the days the subject belongs on; none pressed = any day.":
+        "Mga period sa isang linggo, tapos mga session sa isang araw: ang 2 period sa isang linggo na 2 sa isang araw ay parehong nasa iisang araw. Sa ilalim, pindutin ang mga araw ng subject; kapag walang pinindot, kahit anong araw.",
+    "Any day": "Kahit anong araw",
+    "Only these days": "Sa mga araw na ito lang",
+    "These days first": "Mga araw na ito muna",
     # --- Schedule problems (the admin reads these under the timetable) ---
     "A section has a free period between two lessons.": "May libreng period ang isang section sa pagitan ng dalawang aralin.",
     "A section has {total} periods a week but only {value} fit.": "May {total} na period sa isang linggo ang isang section pero {value} lang ang kasya.",

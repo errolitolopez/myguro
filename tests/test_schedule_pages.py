@@ -161,3 +161,25 @@ def test_sessions_a_day_are_saved_and_keep_the_built_timetable(admin):
     admin.post("/api/schedule/generate", json={"seed": 1})
     rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
     assert len({day for row in rows for day, cell in enumerate(row) if cell and cell["subject"] == "MATH"}) == 1
+
+
+def test_the_admin_chooses_the_days_of_a_subject(admin):
+    one, _, t1, *_ = setup(admin)
+    body = {"section_id": one, "subject": "MATH", "teacher_id": t1, "per_week": 5}
+
+    def put(**changes):
+        return admin.put("/api/schedule/assignments", json={**body, **changes}).status_code
+
+    def days():
+        found = next(a for a in admin.get("/api/schedule").get_json()["assignments"] if a["section_id"] == one and a["subject"] == "MATH")
+        return found["days"], found["days_must"]
+
+    assert put(days=[1], days_must=True) == 200 and days() == ([1], True)
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+    assert {day for row in rows for day, cell in enumerate(row) if cell and cell["subject"] == "MATH"} == {1}
+    assert put() == 200 and days() == ([1], True)  # days not sent: kept
+    assert put(days=[3, 0], days_must=False) == 200 and days() == ([0, 3], False)
+    assert put(days=[0, 1, 2, 3, 4]) == 200 and days() == ([], True)  # every day = any day
+    for wrong in ({"days": [5]}, {"days": "Mon"}, {"days": [0], "per_week": 7}, {"days": [0], "per_day": 2}):
+        assert put(**wrong) == 400, wrong

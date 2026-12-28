@@ -269,9 +269,48 @@ function renderAssignmentSection() {
   if (data.sections.some((section) => String(section.id) === keep)) select.value = keep;
 }
 
+// The days of a subject: Mon to Fri as buttons (none pressed = any day), and whether other days are allowed too.
+// daysPicker({id: 7, days: [0], days_must: true}) -> {element, value()}, where value() is {days: [0], days_must: true}
+function daysPicker(assignment) {
+  const chosen = new Set(assignment ? assignment.days : []);
+  const element = el("div", "col-12 d-flex flex-wrap align-items-center gap-2");
+  const group = el("div", "btn-group btn-group-sm");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", t("Days"));
+  const mode = el("select", "form-select form-select-sm w-auto");
+  mode.setAttribute("aria-label", t("Days"));
+  mode.append(new Option(t("Only these days"), "must"), new Option(t("These days first"), "prefer"));
+  mode.value = assignment && !assignment.days_must ? "prefer" : "must";
+  const any = el("span", "small text-body-secondary", t("Any day"));
+  const showMode = () => {
+    mode.classList.toggle("d-none", !chosen.size);
+    any.classList.toggle("d-none", chosen.size > 0);
+  };
+  data.days.forEach((name, day) => {
+    const box = el("input", "btn-check");
+    box.type = "checkbox";
+    box.id = `days-${assignment ? assignment.id : "new"}-${day}`;
+    box.autocomplete = "off";
+    box.checked = chosen.has(day);
+    box.addEventListener("change", () => {
+      if (box.checked) chosen.add(day);
+      else chosen.delete(day);
+      showMode();
+    });
+    const label = el("label", "btn btn-outline-secondary", name.slice(0, 3));
+    label.htmlFor = box.id;
+    label.title = name;
+    group.append(box, label);
+  });
+  showMode();
+  element.append(group, mode, any);
+  return { element, value: () => ({ days: [...chosen].sort(), days_must: mode.value === "must" }) };
+}
+
 // One editable row: subject, teacher, periods a week, sessions a day, Save (and Delete for a saved one)
 function assignmentRow(assignment) {
-  const row = el("div", "row g-2 align-items-center mb-2");
+  const row = el("div", "row g-2 align-items-center mb-3");
+  const days = daysPicker(assignment);
   const subject = el("input", "form-control");
   subject.maxLength = 30;
   subject.placeholder = t("Subject");
@@ -297,7 +336,7 @@ function assignmentRow(assignment) {
   save.type = "button";
   save.addEventListener("click", () => run(save, async () => {
     const body = { section_id: chosenSection(), subject: subject.value, teacher_id: Number(teacher.value) || null,
-      per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null };
+      per_week: perWeek.value === "" ? null : Number(perWeek.value), per_day: Number(perDay.value) || null, ...days.value() };
     if (!await send("/api/schedule/assignments", "PUT", body, "schedule-error")) return;
     await load();
     if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
@@ -322,11 +361,11 @@ function assignmentRow(assignment) {
     actions.append(remove);
   }
   row.append(actions);
-  if (assignment && assignment.days.length) row.append(el("div", "col-12 small text-body-secondary mt-1", daysNote(assignment)));
+  row.append(days.element);
   return row;
 }
 
-// daysNote({days: [0, 1, 2], days_must: true}) -> "Only on Mon, Tue, Wed" (the rule comes from the Excel file)
+// daysNote({days: [0, 1, 2], days_must: true}) -> "Only on Mon, Tue, Wed" (in the import's preview)
 function daysNote(assignment) {
   const days = assignment.days.map((day) => data.days[day].slice(0, 3)).join(", ");
   return assignment.days_must ? t("Only on {days}", { days }) : t("On {days} first, then the other days", { days });
@@ -343,7 +382,7 @@ function renderAssignments() {
   const note = el("div", `small mb-2 ${total > SLOTS_A_WEEK() ? "text-danger" : "text-body-secondary"}`,
     `${total} of ${SLOTS_A_WEEK()} periods a week used`);
   const help = el("div", "small text-body-secondary mb-2",
-    t("Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day."));
+    t("Periods a week, then sessions a day: 2 periods a week with 2 a day puts both on one day. Under them, press the days the subject belongs on; none pressed = any day."));
   byId("assignment-list").replaceChildren(note, help, ...mine.map(assignmentRow), assignmentRow(null));
 }
 
