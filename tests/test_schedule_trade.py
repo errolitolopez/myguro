@@ -72,3 +72,21 @@ def test_moves_from_a_teachers_timetable_and_bad_moves(admin):
                  (("x:1", 0, 0), (f"s:{b}", 0, 1)), ((f"s:{a}", 9, 0), (f"s:{b}", 0, 1))):
         assert trade(admin, [move]).status_code == 400, move
     assert trade(admin, [], save=True).status_code == 400
+
+
+def test_a_period_that_was_not_placed_goes_in_with_the_other_moves(admin):
+    a, b, shared = school(admin)
+    give(admin, a, "ART", shared, 1)  # ART of 12-A changes teacher, so it leaves the timetable
+    put = {"place": {"section_id": a, "subject": "ART"}, "day": 0, "period": 0}
+
+    def send(*moves, save=False):
+        return admin.post("/api/schedule/trade", json={"moves": list(moves), "views": [f"s:{a}", f"t:{shared}"], "save": save})
+
+    missing = send().get_json()["missing"]
+    assert [(m["section_id"], m["subject"], m["count"]) for m in missing] == [(a, "ART", 1)]
+    tried = send(put).get_json()  # the shared teacher is in 12-B then: shown, but it can not be saved
+    assert tried["missing"] == [] and tried["problems"] and tried["grids"][0]["rows"][0][0]["clash"]
+    assert send(put, save=True).status_code == 400
+    assert send({**put, "period": 1}).status_code == 400 and send(put, put).status_code == 400  # not free; none left
+    assert send({**put, "period": 2}, save=True).status_code == 200
+    assert places(admin, a) == {"PE": (0, 1), "ART": (0, 2)} and admin.get("/api/schedule").get_json()["missing"] == []

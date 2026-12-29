@@ -459,17 +459,9 @@ class ScheduleService(Service):
         """Put one period of a subject that is not in the timetable yet in a free period of its section, as {section_id,
         subject, day, period}. Refused for the same reasons as a swap; other broken rules come back as warnings."""
         section = self.require_section(data.get("section_id"))
-        day = clean_whole(data.get("day"), "Day", 0, DAYS - 1)
-        period = clean_whole(data.get("period"), "Period", 0, len(PERIOD_TIMES) - 1)
         slots = self.current_slots()
         assignments, teachers = self.engine_input()
-        item = next((item for item in self.missing(assignments, slots)
-                     if item["section_id"] == section["id"] and item["subject"] == data.get("subject")), None)
-        if item is None:
-            raise ValidationError("All the periods of this subject are already in the timetable.")
-        if any(slot[:3] == (section["id"], day, period) for slot in slots):
-            raise ValidationError("That period is not free. Choose a free one.")
-        after = [*slots, (section["id"], day, period, item["subject"], item["teacher_id"])]
+        after = self.with_placed(slots, assignments, {**data, "place": data})
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         known = {self.problem_key(problem) for problem in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())}
         new = [problem for problem in check(after, assignments, teachers, len(PERIOD_TIMES), self.rules())
@@ -478,7 +470,7 @@ class ScheduleService(Service):
         if refused:
             raise ValidationError(self.describe(refused[0], names))
         self.schedule.replace_slots(after)
-        self.log("schedule.placed", "settings", f"Placed {item['subject']} of {section['name']} by hand.",
+        self.log("schedule.placed", "settings", f"Placed {after[-1][3]} of {section['name']} by hand.",
                  ("schedule_section", section["id"], section["name"]))
         self.commit()
         return {"warnings": [self.describe(problem, names) for problem in new]}
@@ -491,16 +483,19 @@ class ScheduleService(Service):
         moves: [{"a": {"view", "day", "period"}, "b": {...}}] in the order they were made; a view is "s:<section id>" or
         "t:<teacher id>". The class in each tapped cell goes to the other cell's time. When its section already has a
         class then, the two trade places. A free cell only gives its time.
-        views: the timetables to send back. Returns {"grids", "problems", "warnings", "saved"}: problems (a teacher in
+        A move can also be {"place": {"section_id", "subject"}, "day", "period"}: a period that is not in the timetable
+        yet goes to that time, which must be free in its section.
+        views: the timetables to send back. Returns {"grids", "missing", "problems", "warnings", "saved"}: problems (a teacher in
         two places, ...) stop the save, so a few moves can pass through a clash on the way to a good timetable."""
         moves, views = data.get("moves"), data.get("views") or []
         if not isinstance(moves, list) or len(moves) > MAX_MOVES or not isinstance(views, list) or len(views) > 2:
             raise ValidationError("Choose the periods again.")
         saved = self.current_slots()
         slots = saved
-        for move in moves:
-            slots = self.moved(slots, move)
         assignments, teachers = self.engine_input()
+        for move in moves:
+            placing = isinstance(move, dict) and "place" in move
+            slots = self.with_placed(slots, assignments, move) if placing else self.moved(slots, move)
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         known = {self.problem_key(p) for p in check(saved, assignments, teachers, len(PERIOD_TIMES), self.rules())}
         new = [p for p in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())
@@ -518,6 +513,7 @@ class ScheduleService(Service):
             saved = slots
         clashes = {(p.get("teacher_id"), p["day"], p["period"]) for p in hard if "period" in p}
         return {"grids": [self.draft_grid(view, slots, saved, clashes) for view in views], "saved": save,
+                "missing": self.missing(assignments, slots),
                 "problems": [self.describe(p, names) for p in hard],
                 "warnings": [self.describe(p, names) for p in new if p["kind"] not in self.hard_kinds()]}
 
@@ -549,6 +545,20 @@ class ScheduleService(Service):
         other = {times[0]: times[1], times[1]: times[0]}
         return [(slot[0], *other[(slot[1], slot[2])], *slot[3:]) if slot[0] in sections and (slot[1], slot[2]) in other
                 else slot for slot in slots]
+
+    def with_placed(self, slots, assignments, move):
+        """The slots with one more period of a subject that is not fully in them. Shared by place() and trade()."""
+        wanted = move["place"] if isinstance(move["place"], dict) else {}
+        section = self.require_section(wanted.get("section_id"))
+        time = (clean_whole(move.get("day"), "Day", 0, DAYS - 1),
+                clean_whole(move.get("period"), "Period", 0, len(PERIOD_TIMES) - 1))
+        item = next((item for item in self.missing(assignments, slots)
+                     if item["section_id"] == section["id"] and item["subject"] == wanted.get("subject")), None)
+        if item is None:
+            raise ValidationError("All the periods of this subject are already in the timetable.")
+        if any(slot[:3] == (section["id"], *time) for slot in slots):
+            raise ValidationError(f"{section['name']} already has a class then. Choose a free period.")
+        return [*slots, (section["id"], *time, item["subject"], item["teacher_id"])]
 
     def draft_grid(self, view, slots, saved, clashes):
         """A timetable of the unsaved slots; each cell says if it changed and if it clashes. A changed free cell is

@@ -2,7 +2,9 @@
 // list of moves each time and answers with both tables and what is wrong. Nothing is saved until Save.
 // Uses byId, el, run, data and load() from schedule.js.
 
-let moves = []; // the unsaved moves, in order: {a: {view, day, period}, b: {...}}
+let moves = []; // the unsaved moves, in order: {a: {view, day, period}, b: {...}}, or {place: {section_id, subject}, day, period}
+let placingTrade = null; // the subject that is not in the timetable, chosen to go to the next tapped period
+let tradeMissing = []; // the subjects that are not placed after the moves: [{section_id, subject, teacher_id, count}]
 let firstTap = null; // the period tapped first: {side, view, day, period}
 let tradeGrids = null; // the two tables of the last answer
 let tradeBusy = false; // a tap while the server answers is ignored, so moves stay in order
@@ -47,6 +49,7 @@ async function tryMoves(list) {
   if (answer) {
     moves = list;
     tradeGrids = answer.grids;
+    tradeMissing = answer.missing;
     showTradeLines("trade-problems", "trade-problem-list", answer.problems);
     showTradeLines("trade-warnings", "trade-warning-list", answer.warnings);
     byId("trade-save").disabled = !moves.length || answer.problems.length > 0;
@@ -71,7 +74,21 @@ function drawTrade() {
     const emptied = new Set(grid.emptied.map(([day, period]) => `${day}-${period}`));
     scheduleGrid(grid, (cell, day, period) => tradeCell(side, cell, day, period, emptied.has(`${day}-${period}`)),
       byId(`trade-${side}-head`), byId(`trade-${side}-body`));
+    drawTradeMissing(side);
   });
+}
+
+// The subjects of this side's section or teacher that are not placed; a teacher's also say which section
+function drawTradeMissing(side) {
+  const [kind, id] = byId(`trade-${side}`).value.split(":");
+  const items = tradeMissing.filter((item) => item[kind === "s" ? "section_id" : "teacher_id"] === Number(id));
+  const sectionOf = (item) => (data.sections.find((section) => section.id === item.section_id) || {}).name || "";
+  const isChosen = (item) => placingTrade !== null && placingTrade.section_id === item.section_id && placingTrade.subject === item.subject;
+  byId(`trade-${side}-missing`).replaceChildren(...missingLine(items, isChosen, (item) => {
+    placingTrade = isChosen(item) ? null : { section_id: item.section_id, subject: item.subject };
+    firstTap = null;
+    drawTrade();
+  }, (item) => (kind === "s" ? item.subject : `${sectionOf(item)}: ${item.subject}`)));
 }
 
 // A period as a button in its cell: blue = tapped, red = clashes, green = changed and not saved yet.
@@ -97,6 +114,14 @@ function tradeCell(side, cell, day, period, emptied) {
 async function tapTrade(side, day, period) {
   if (tradeBusy) return;
   hideError("trade-error");
+  if (placingTrade) { // only the time of the tapped period counts, so either table can be used
+    const place = placingTrade;
+    if (await tryMoves([...moves, { place, day, period }])) {
+      if (!tradeMissing.some((item) => item.section_id === place.section_id && item.subject === place.subject)) placingTrade = null;
+      drawTrade();
+    }
+    return;
+  }
   const tap = { side, view: byId(`trade-${side}`).value, day, period };
   const first = firstTap;
   if (!first) {
@@ -116,6 +141,7 @@ async function tapTrade(side, day, period) {
 byId("trade-undo").addEventListener("click", () => {
   if (tradeBusy || !moves.length) return;
   firstTap = null;
+  placingTrade = null;
   tryMoves(moves.slice(0, -1));
 });
 
@@ -135,6 +161,7 @@ byId("trade-save").addEventListener("click", () => {
 SIDES.forEach((side) => {
   const show = () => {
     firstTap = null;
+    placingTrade = null;
     tryMoves(moves);
   };
   byId(`trade-${side}`).addEventListener("change", show);
@@ -147,6 +174,8 @@ SIDES.forEach((side) => {
 byId("schedule-trade-modal").addEventListener("show.bs.modal", () => {
   moves = [];
   firstTap = null;
+  placingTrade = null;
+  tradeMissing = [];
   tradeGrids = null;
   hideError("trade-error");
   const now = byId("view-select").value; // start with the timetable that is open on the page

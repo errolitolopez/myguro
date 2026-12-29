@@ -239,7 +239,7 @@ MESSAGES = {
     "{name} has {subject} twice in the list.": "Dalawang beses nasa listahan ang {subject} ng {name}.",
     "{name} already has {subject} with another teacher.": "Nasa ibang teacher na ang {subject} ng {name}.",
     "All the periods of this subject are already in the timetable.": "Nasa timetable na ang lahat ng period ng subject na ito.",
-    "That period is not free. Choose a free one.": "Hindi libre ang period na iyan. Pumili ng libre.",
+    "{value} already has a class then. Choose a free period.": "May class na ang {value} sa oras na iyan. Pumili ng libreng period.",
     "Choose if students may have gaps.": "Piliin kung puwedeng may gap ang mga student.",
     "No timetable without gaps was found, so nothing was changed. Still with a gap: {where}. Build again, or loosen the days, periods or teacher limits.":
         "Walang nahanap na timetable na walang gap, kaya walang binago. May gap pa: {where}. I-build ulit, o luwagan ang mga araw, period o limit ng teacher.",

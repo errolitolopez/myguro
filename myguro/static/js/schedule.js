@@ -629,23 +629,30 @@ function showBroken(title, answer) {
   box.classList.toggle("d-none", !lines.length);
 }
 
-// The subjects of this section that are not (all) in the timetable, as buttons: "PEH (2)"
+// The line "Not placed: [PEH (2)] [ART (1)]" of missing subjects ({section_id, subject, count}), or nothing when all are
+// placed. isChosen(item) tells which one is chosen, choose(item) runs on a tap, label(item) is its text.
+function missingLine(items, isChosen, choose, label = (item) => item.subject) {
+  if (!items.length) return [];
+  const line = el("div", "d-flex flex-wrap align-items-center gap-2");
+  line.append(el("span", "small fw-semibold text-danger", t("Not placed:")), ...items.map((item) => {
+    const button = el("button", `btn btn-sm ${isChosen(item) ? "btn-primary" : "btn-outline-primary"}`, `${label(item)} (${item.count})`);
+    button.type = "button";
+    button.setAttribute("aria-pressed", isChosen(item) ? "true" : "false");
+    button.addEventListener("click", () => choose(item));
+    return button;
+  }), el("span", "small text-body-secondary", items.some(isChosen) ? t("Now tap a free period.") : t("Tap one, then a free period.")));
+  return [line];
+}
+
+// The subjects of this section that are not (all) in the timetable
 function renderMissing(sectionId) {
   const mine = data.missing.filter((item) => item.section_id === sectionId);
   if (!mine.some((item) => item.subject === placing)) placing = null;
-  const line = el("div", "d-flex flex-wrap align-items-center gap-2");
-  line.append(el("span", "small fw-semibold text-danger", t("Not placed:")), ...mine.map((item) => {
-    const button = el("button", `btn btn-sm ${placing === item.subject ? "btn-primary" : "btn-outline-primary"}`, `${item.subject} (${item.count})`);
-    button.type = "button";
-    button.setAttribute("aria-pressed", placing === item.subject ? "true" : "false");
-    button.addEventListener("click", () => {
-      placing = placing === item.subject ? null : item.subject;
-      picked = null;
-      showTimetable();
-    });
-    return button;
-  }), el("span", "small text-body-secondary", placing ? t("Now tap a free period.") : t("Tap one, then a free period.")));
-  byId("missing-list").replaceChildren(...(mine.length ? [line] : []));
+  byId("missing-list").replaceChildren(...missingLine(mine, (item) => item.subject === placing, (item) => {
+    placing = placing === item.subject ? null : item.subject;
+    picked = null;
+    showTimetable();
+  }));
 }
 
 async function placeMissing(day, period) {
