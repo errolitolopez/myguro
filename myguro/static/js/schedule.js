@@ -113,19 +113,17 @@ function hoursText(periods) {
   return minutes ? t("{hours} h {minutes} min", { hours, minutes }) : t("{hours} h", { hours });
 }
 
-// A section or a teacher in its list: the name, then only how many subjects and hours a week. A tap opens the rest.
+// A section or a teacher in its list, on one line: the name, then only how many subjects and hours a week. A tap opens the rest.
 function loadListRow(name, assignments, room, open) {
-  const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2");
+  const row = el("button", "list-group-item list-group-item-action d-flex align-items-center gap-2");
   row.type = "button";
   const load = assignments.reduce((sum, a) => sum + a.per_week, 0);
-  const left = el("div");
-  const summary = el("div", "small text-body-secondary",
+  const summary = el("span", "small text-body-secondary text-end ms-auto",
     `${plural(new Set(assignments.map((a) => a.subject)).size, "subject")} · ${hoursText(load)}`);
   if (load > room) summary.append(el("span", "text-danger fw-semibold", ` · ${t("Too many")}`));
-  left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", name), summary);
   const icon = el("span", "text-body-secondary bi bi-pencil");
   icon.setAttribute("aria-hidden", "true");
-  row.append(left, icon);
+  row.append(el("span", "fs-5 fw-bold text-primary-emphasis lh-sm", name), summary, icon);
   row.addEventListener("click", open);
   return row;
 }
