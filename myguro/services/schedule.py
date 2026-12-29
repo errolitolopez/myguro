@@ -1,4 +1,5 @@
 import random
+from collections import Counter
 
 from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, check_inputs, days_needed,
                                     generate)
@@ -112,7 +113,15 @@ class ScheduleService(Service):
             "built": bool(slots),
             "published": self.settings.get(PUBLISHED_KEY) == "1",
             "problems": [self.describe(problem, names) for problem in problems],
+            "missing": self.missing(assignments, slots) if slots else [],
         }
+
+    @staticmethod
+    def missing(assignments, slots):
+        """The subjects with fewer periods in the timetable than they need: [{section_id, subject, teacher_id, count}]."""
+        placed = Counter((slot[0], slot[3]) for slot in slots)
+        return [{"section_id": item["section_id"], "subject": item["subject"], "teacher_id": item["teacher_id"], "count": count}
+                for item in assignments if (count := item["per_week"] - placed[(item["section_id"], item["subject"])]) > 0]
 
     def describe(self, problem, names):
         """A problem for the admin to read, with the section's or teacher's name and the day when it has them."""
@@ -442,6 +451,34 @@ class ScheduleService(Service):
             raise ValidationError(self.describe(refused[0], names))
         self.schedule.replace_slots(others + moved)
         self.log("schedule.swapped", "settings", f"Swapped two periods of {section['name']}.",
+                 ("schedule_section", section["id"], section["name"]))
+        self.commit()
+        return {"warnings": [self.describe(problem, names) for problem in new]}
+
+    def place(self, data):
+        """Put one period of a subject that is not in the timetable yet in a free period of its section, as {section_id,
+        subject, day, period}. Refused for the same reasons as a swap; other broken rules come back as warnings."""
+        section = self.require_section(data.get("section_id"))
+        day = clean_whole(data.get("day"), "Day", 0, DAYS - 1)
+        period = clean_whole(data.get("period"), "Period", 0, len(PERIOD_TIMES) - 1)
+        slots = self.current_slots()
+        assignments, teachers = self.engine_input()
+        item = next((item for item in self.missing(assignments, slots)
+                     if item["section_id"] == section["id"] and item["subject"] == data.get("subject")), None)
+        if item is None:
+            raise ValidationError("All the periods of this subject are already in the timetable.")
+        if any(slot[:3] == (section["id"], day, period) for slot in slots):
+            raise ValidationError("That period is not free. Choose a free one.")
+        after = [*slots, (section["id"], day, period, item["subject"], item["teacher_id"])]
+        names = {row["id"]: row["name"] for row in self.schedule.teachers()}
+        known = {self.problem_key(problem) for problem in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())}
+        new = [problem for problem in check(after, assignments, teachers, len(PERIOD_TIMES), self.rules())
+               if self.problem_key(problem) not in known]
+        refused = [problem for problem in new if problem["kind"] in self.hard_kinds()]
+        if refused:
+            raise ValidationError(self.describe(refused[0], names))
+        self.schedule.replace_slots(after)
+        self.log("schedule.placed", "settings", f"Placed {item['subject']} of {section['name']} by hand.",
                  ("schedule_section", section["id"], section["name"]))
         self.commit()
         return {"warnings": [self.describe(problem, names) for problem in new]}

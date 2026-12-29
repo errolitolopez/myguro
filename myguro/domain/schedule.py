@@ -231,7 +231,8 @@ class Timetable:
 
     # --- building ---------------------------------------------------------------------------------
 
-    def can_place(self, lesson, day, period):
+    def can_place(self, lesson, day, period, over_limit=False):
+        """over_limit: the usual most periods a day of a subject may be passed (never the admin's own sessions a day)."""
         section, subject, teacher = self.lessons[lesson]
         if self.grid[section][day][period] is not None or not self.teacher_free(teacher, day, period):
             return False
@@ -240,7 +241,21 @@ class Timetable:
         if not self.period_allowed(section, subject, period):
             return False
         same = sum(1 for other in self.grid[section][day] if other is not None and self.lessons[other][1] == subject)
-        return same < self.subject_limit(section, subject)
+        return same < self.subject_limit(section, subject) or (over_limit and (section, subject) not in self.per_day)
+
+    def place_over_limit(self, lessons):
+        """Put lessons that found no slot in any open one, more times a day than usual when that is the only room left
+        (a section whose other days are full). Returns the ones still left over."""
+        left = []
+        for lesson in lessons:
+            section = self.lessons[lesson][0]
+            spots = [(abs(period - sum(1 for other in self.grid[section][day] if other is not None)), day, period)
+                     for day in range(DAYS) for period in range(self.periods) if self.can_place(lesson, day, period, over_limit=True)]
+            if spots:
+                self.put(lesson, *min(spots)[1:])  # right after the lessons of that day, so there is no gap
+            else:
+                left.append(lesson)
+        return left
 
     def slack(self, lesson):
         """How much room a lesson has to spare: the open periods left over by its teacher, or by its own days.
@@ -401,6 +416,7 @@ def generate(assignments, teachers, periods, rules=None, seed=1, restarts=4, ste
                 table, left = candidate, candidate_left
             if not left:
                 break
+        left = table.place_over_limit(left)
         table.improve(rng, steps)
         result = (len(left), len(table.gap_days()) if strict else 0, table.total_cost(), attempt, table, left)
         if best is None or result[:3] < best[:3]:

@@ -206,6 +206,13 @@ def api_swap():
     return jsonify(service().swap(json_body()))
 
 
+@bp.post("/api/schedule/place")
+@role_required_api("admin")
+def api_place():
+    """{section_id, subject, day, period}: put a period that was not placed in a free one."""
+    return jsonify(service().place(json_body()))
+
+
 @bp.post("/api/schedule/trade")
 @role_required_api("admin")
 def api_trade():

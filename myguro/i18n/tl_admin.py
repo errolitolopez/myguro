@@ -372,6 +372,10 @@ ADMIN = {
     "{hours} h {minutes} min": "{hours} oras {minutes} min",
     "{load} / {room} periods": "{load} / {room} period",
     "{hours} h": "{hours} oras",
+    "Not placed:": "Hindi nailagay:",
+    "Now tap a free period.": "I-tap ngayon ang isang libreng period.",
+    "Tap one, then a free period.": "I-tap ang isa, tapos ang isang libreng period.",
+    "Placed. These rules are now broken:": "Nailagay. Nalalabag na ngayon ang mga rule na ito:",
     "Too many": "Sobra",
     "Add subject":
         "Magdagdag ng subject",

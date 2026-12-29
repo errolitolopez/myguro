@@ -129,3 +129,14 @@ def test_sessions_a_day_put_a_subject_on_fewer_days():
             assert len({day for day, _ in eng}) == 2
     apart = [(1, 0, 0, "PE", 4), (1, 3, 0, "PE", 4)]
     assert any(p["kind"] == "too_many_days" for p in check(apart, assignments, teachers, PERIODS))
+
+
+def test_a_subject_goes_over_the_usual_two_a_day_when_only_one_day_has_room():
+    assignments = [{"section_id": 1, "subject": "LONG", "teacher_id": 1, "per_week": 24, "days": [1, 2, 3, 4]},
+                   {"section_id": 1, "subject": "IMM", "teacher_id": 2, "per_week": 4},
+                   {"section_id": 1, "subject": "PE", "teacher_id": 3, "per_week": 2}]
+    teachers = {1: {}, 2: {}, 3: {}}
+    result = generate(assignments, teachers, PERIODS, seed=1, restarts=1, steps=500)
+    assert result["unplaced"] == [] and len(result["slots"]) == 30
+    assignments[1]["per_day"] = 2  # the admin's own number of sessions a day is kept
+    assert len(generate(assignments, teachers, PERIODS, seed=1, restarts=1, steps=500)["unplaced"]) == 2

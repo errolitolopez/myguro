@@ -4,6 +4,7 @@
 let data = null; // from /api/schedule
 let editingSection = null; // the section open in the form, or null when adding
 let editingTeacher = null;
+let placing = null; // the subject chosen to be put in a free period by hand
 let picked = null; // the first period tapped for a swap: {day, period}
 
 const byId = (id) => document.getElementById(id);
@@ -594,6 +595,11 @@ function sectionCell(cell, day, period) {
 }
 
 async function tapCell(day, period) {
+  hideError("place-error");
+  if (placing) {
+    await placeMissing(day, period);
+    return;
+  }
   if (!picked) {
     picked = { day, period };
     showTimetable();
@@ -608,16 +614,45 @@ async function tapCell(day, period) {
   picked = null;
   const sectionId = Number(byId("view-select").value.slice(2));
   const answer = await send("/api/schedule/swap", "POST",
-    { section_id: sectionId, a: [first.day, first.period], b: [day, period] }, "schedule-error");
+    { section_id: sectionId, a: [first.day, first.period], b: [day, period] }, "place-error");
+  showBroken(t("Swapped. These rules are now broken:"), answer);
+  await load();
+}
+
+// The rules a change by hand broke, above the timetable; hidden when there are none
+function showBroken(title, answer) {
   const box = byId("swap-result");
-  box.replaceChildren();
-  if (answer && answer.warnings.length) {
-    box.append(el("div", "fw-semibold", t("Swapped. These rules are now broken:")));
-    const list = el("ul", "mb-0");
-    list.append(...answer.warnings.map((line) => el("li", "", line)));
-    box.append(list);
-  }
-  box.classList.toggle("d-none", !(answer && answer.warnings.length));
+  const lines = answer ? answer.warnings : [];
+  const list = el("ul", "mb-0");
+  list.append(...lines.map((line) => el("li", "", line)));
+  box.replaceChildren(el("div", "fw-semibold", title), list);
+  box.classList.toggle("d-none", !lines.length);
+}
+
+// The subjects of this section that are not (all) in the timetable, as buttons: "PEH (2)"
+function renderMissing(sectionId) {
+  const mine = data.missing.filter((item) => item.section_id === sectionId);
+  if (!mine.some((item) => item.subject === placing)) placing = null;
+  const line = el("div", "d-flex flex-wrap align-items-center gap-2");
+  line.append(el("span", "small fw-semibold text-danger", t("Not placed:")), ...mine.map((item) => {
+    const button = el("button", `btn btn-sm ${placing === item.subject ? "btn-primary" : "btn-outline-primary"}`, `${item.subject} (${item.count})`);
+    button.type = "button";
+    button.setAttribute("aria-pressed", placing === item.subject ? "true" : "false");
+    button.addEventListener("click", () => {
+      placing = placing === item.subject ? null : item.subject;
+      picked = null;
+      showTimetable();
+    });
+    return button;
+  }), el("span", "small text-body-secondary", placing ? t("Now tap a free period.") : t("Tap one, then a free period.")));
+  byId("missing-list").replaceChildren(...(mine.length ? [line] : []));
+}
+
+async function placeMissing(day, period) {
+  const answer = await send("/api/schedule/place", "POST",
+    { section_id: Number(byId("view-select").value.slice(2)), subject: placing, day, period }, "place-error");
+  if (!answer) return; // the reason is shown; the subject stays chosen, so another period can be tapped
+  showBroken(t("Placed. These rules are now broken:"), answer);
   await load();
 }
 
@@ -679,6 +714,7 @@ async function showTimetable() {
   byId("schedule-all").classList.toggle("d-none", !all);
   byId("schedule-all").replaceChildren();
   byId("view-note").textContent = all ? t("Loading...") : "";
+  if (!value.startsWith("s:")) byId("missing-list").replaceChildren();
   if (!value) return;
   if (all) {
     await showAllTimetables(value.slice(4));
@@ -695,6 +731,7 @@ async function showTimetable() {
       showError("schedule-error", grid.error || t("Could not load the timetable."));
       return;
     }
+    if (isSection) renderMissing(Number(value.slice(2)));
     byId("view-note").textContent = [grid.details, isSection ? t("Tap two periods to swap them.") : ""].filter(Boolean).join(" · ");
     scheduleGrid(grid, isSection ? sectionCell : teacherCell);
   } catch {
@@ -704,6 +741,8 @@ async function showTimetable() {
 
 byId("view-select").addEventListener("change", () => {
   picked = null;
+  placing = null;
+  hideError("place-error");
   byId("swap-result").classList.add("d-none");
   showTimetable();
 });

@@ -295,3 +295,25 @@ def test_a_sections_subjects_are_edited_with_the_section(admin):
     assert len(has()) == 3 and "Changed" not in admin.get("/api/schedule").get_data(as_text=True)
     new = add(admin, "sections", name="12-C", loads=[{"subject": "PE", "teacher_id": t1, "per_week": 2}])
     assert any(a["section_id"] == new for a in admin.get("/api/schedule").get_json()["assignments"])
+
+
+def test_a_period_that_was_not_placed_is_put_in_a_free_one_by_hand(admin):
+    one, _, t1, *_ = setup(admin)
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    assert admin.get("/api/schedule").get_json()["missing"] == []
+    new = add(admin, "teachers", name="Teacher Four")
+    give(admin, one, "ART", new, 1)
+    assert [(m["subject"], m["count"]) for m in admin.get("/api/schedule").get_json()["missing"]] == [("ART", 1)]
+    rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+    day = next(day for day in range(5) if rows[0][day] and not rows[5][day] and not rows[4][day])
+    end = next(period for period in range(6) if not any(rows[p][day] for p in range(period, 6)))
+
+    def place(period, subject="ART"):
+        return admin.post("/api/schedule/place", json={"section_id": one, "subject": subject, "day": day, "period": period})
+
+    assert place(0).status_code == 400 and place(end, "MATH").status_code == 400  # not free; nothing of MATH is missing
+    if end < 5:
+        assert place(5).status_code == 400  # would leave a gap
+    assert place(end).status_code == 200
+    assert admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"][end][day]["subject"] == "ART"
+    assert admin.get("/api/schedule").get_json()["missing"] == [] and place(end).status_code == 400
