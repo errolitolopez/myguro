@@ -1,7 +1,7 @@
 import json
 import re
 
-from myguro.domain.schedule_import import PERIOD_MINUTES, tidy
+from myguro.domain.schedule_import import tidy
 from myguro.errors import NotFoundError, ValidationError
 from myguro.schedule_docx import clean_letterhead, sections_docx_bytes, teachers_docx_bytes
 from myguro.services.schedule import ScheduleService
@@ -14,12 +14,12 @@ ITEMS = {"Term": "term", "Note under the timetable": "note", "Prepared by": "pre
 SIGNATORIES = ("prepared", "noted", "recommending", "approved")
 
 
-def split_times(text):
-    """"6-12:15" -> the same for five days; "a, b, c, d, e" -> each day's own; anything else -> None."""
+def split_times(text, days):
+    """"6-12:15" -> the same for every school day; "a, b, c, d, e" -> each day's own; another number of them -> None."""
     times = [part.strip() for part in text.split(",")]
     if len(times) == 1:
-        return times * 5
-    return times if len(times) == 5 else None
+        return times * days
+    return times if len(times) == days else None
 
 
 def split_other(text):
@@ -62,7 +62,7 @@ class ScheduleWordService(ScheduleService):
     def save_details(self, rows, titles):
         """Replace the details with an uploaded file's. The timetable is not touched. Returns {"errors"}; any error:
         nothing is saved."""
-        errors = []
+        errors, days = [], self.week.day_count
 
         def problem(where, message):
             errors.append({"sheet": titles[where[0]], "row": where[1], "message": message})
@@ -76,8 +76,8 @@ class ScheduleWordService(ScheduleService):
         for number, row in rows["people"]:
             if not tidy(row["teacher"]):
                 problem(("people", number), "Write the teacher's name.")
-            if row["official"] and split_times(row["official"]) is None:
-                problem(("people", number), "Write one official time, or five with a comma between them.")
+            if row["official"] and split_times(row["official"], days) is None:
+                problem(("people", number), f"Write one official time, or {days} with a comma between them.")
             person = {field: row[field] for field in PERSON_FIELDS if row[field]}
             if person:
                 details["people"][tidy(row["teacher"])] = person
@@ -106,7 +106,7 @@ class ScheduleWordService(ScheduleService):
     def info(self, details):
         """The heading, note and signatories every page has."""
         items = details["items"]
-        return {"term": items.get("term", [""])[0], "note": items.get("note", [""])[0],
+        return {"week": self.week, "term": items.get("term", [""])[0], "note": items.get("note", [""])[0],
                 "year": self.years.get(self.years.current_id())["name"],
                 **{key: tuple(items.get(key, ["", ""])) for key in SIGNATORIES}}
 
@@ -119,9 +119,23 @@ class ScheduleWordService(ScheduleService):
             raise NotFoundError("Not found.")
         return rows
 
+    def taught_minutes(self):
+        """A function: the minutes a week of an assignment. Periods can have different lengths, so its own periods in the
+        timetable are added up; one that is not placed counts as the usual length."""
+        week, placed = self.week, {}
+        for slot in self.schedule.slots():
+            placed.setdefault((slot["section_id"], slot["subject"]), []).append(week.lengths[slot["period"]])
+
+        def minutes(item):
+            found = placed.get((item["section_id"], item["subject"]), [])
+            return sum(found) + (item["per_week"] - len(found)) * week.minutes
+
+        return minutes
+
     def teachers_docx(self, only_id=None):
-        details = self.details()
+        details, week = self.details(), self.week
         assignments = self.schedule.assignments()
+        minutes = self.taught_minutes()
         pages = []
         for row in self.chosen(self.schedule.teachers(), only_id):
             person = details["people"].get(tidy(row["name"]), {})
@@ -129,16 +143,18 @@ class ScheduleWordService(ScheduleService):
             for item in assignments:
                 if item["teacher_id"] == row["id"]:
                     key = (item["subject"], item["per_week"])
-                    load[key] = load.get(key, 0) + 1
+                    count, total = load.get(key, (0, 0))
+                    load[key] = (count + 1, total + minutes(item))
             pages.append({
                 **{field: person.get(field, "") for field in ("position", "eligibility", "prc", "years", "status", "employee")},
                 "name": person.get("name") or row["name"],
-                "official": split_times(person.get("official", "")),
+                # Times written for another number of school days: placeholders again
+                "official": split_times(person.get("official", ""), week.day_count) or [""] * week.day_count,
                 "other": split_other(person.get("other", "")),
                 "cells": {place: (cell["subject"], f"{cell['section']} {cell['room']}".strip())
                           for place, cell in self.teacher_cells(row["id"]).items()},
-                "load": [(details["subjects"].get(subject, subject), subject, count, sessions, count * sessions * PERIOD_MINUTES)
-                         for (subject, sessions), count in load.items()],
+                "load": [(details["subjects"].get(subject, subject), subject, count, sessions, total)
+                         for (subject, sessions), (count, total) in load.items()],
             })
         return teachers_docx_bytes(self.schedule.word("letterhead"), self.info(details), pages)
 
@@ -148,12 +164,13 @@ class ScheduleWordService(ScheduleService):
                  for row in self.schedule.teachers()}
         short = {row["id"]: row["name"] for row in self.schedule.teachers()}
         slots, assignments = self.schedule.slots(), self.schedule.assignments()
+        minutes = self.taught_minutes()
         pages = [{
             "name": row["name"], "room": row["room"], "adviser": row["adviser"],
             "cells": {(slot["day"], slot["period"]): (slot["subject"], short[slot["teacher_id"]])
                       for slot in slots if slot["section_id"] == row["id"]},
             "load": [(details["subjects"].get(item["subject"], item["subject"]), item["subject"], names[item["teacher_id"]],
-                      item["per_week"], item["per_week"] * PERIOD_MINUTES)
+                      item["per_week"], minutes(item))
                      for item in assignments if item["section_id"] == row["id"]],
         } for row in self.chosen(self.schedule.sections(), only_id)]
         return sections_docx_bytes(self.schedule.word("letterhead"), self.info(details), pages)

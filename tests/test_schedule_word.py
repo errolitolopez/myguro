@@ -77,3 +77,14 @@ def test_the_letterhead_keeps_the_header_but_not_the_text(admin):
     Document().save(empty)
     assert upload(admin, "letterhead", empty.getvalue(), "l.docx").status_code == 400  # no header to use
     assert upload(admin, "letterhead", b"not word", "l.docx").status_code == 400
+
+
+def test_the_word_files_follow_the_schools_days_and_hours(admin):
+    send(admin, schedule_xlsx_bytes(rows()))
+    times = [{"start": start, "end": end, "was": was} for was, (start, end) in
+             enumerate(admin.get("/api/schedule").get_json()["week"]["times"])]
+    times.append({"start": "13:00", "end": "14:00", "was": None})
+    assert admin.put("/api/schedule/week", json={"days": [0, 1, 2, 3, 4, 5], "periods": times}).get_json()["saved"]
+    words = text_of(admin.get("/schedule/teachers.docx").data)
+    assert "SATURDAY" in words and "SAT" in words and "1:00 - 2:00pm" in words and "11:15 - 1:00pm" in words
+    assert "SATURDAY" in text_of(admin.get("/schedule/sections.docx").data)

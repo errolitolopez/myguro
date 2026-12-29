@@ -101,7 +101,7 @@ class ScheduleRepository(Repository):
                           (section_id, subject))
 
     def set_times(self, assignment_id, days, must, periods):
-        """The days (0-4) a subject may be on (must), or should be on first (not must), and the only periods (0-5) it
+        """The days a subject may be on (must), or should be on first (not must), and the only periods it
         may be in; none = any."""
         self.execute("UPDATE schedule_assignments SET days = ?, days_must = ?, periods = ? WHERE id = ?",
                      (",".join(str(day) for day in sorted(days)), int(must),

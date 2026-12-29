@@ -43,7 +43,7 @@ function showLines(partId, listId, lines) {
 }
 
 // One preview row: the section, "PHILO 5 · LOMOTAN" for each subject with its days, and the total.
-function importRow(section) {
+function importRow(section, dayNames) {
   const row = el("tr");
   const subjects = el("td");
   subjects.append(...section.subjects.map((item) => {
@@ -53,7 +53,7 @@ function importRow(section) {
       const periods = item.periods.map((period) => period + 1).join(", ");
       line.append(el("span", "text-body-secondary small", ` (${t("Only in periods {periods}", { periods })})`));
     }
-    if (item.days.length) line.append(el("span", "text-body-secondary small", ` (${daysNote(item)})`));
+    if (item.days.length) line.append(el("span", "text-body-secondary small", ` (${daysNote(item, dayNames)})`));
     return line;
   }));
   row.append(el("td", "fw-semibold", section.name), subjects, el("td", "text-end", String(section.periods)));
@@ -74,7 +74,9 @@ function showImport(answer) {
   byId("schedule-import-result").textContent = t("Ready to import: {sections}, {teachers}, {periods} a week.", {
     sections: plural(answer.summary.sections.length, "section"), teachers: plural(answer.summary.teachers, "teacher"),
     periods: plural(answer.summary.periods, "period") });
-  byId("schedule-import-rows").replaceChildren(...answer.summary.sections.map(importRow));
+  byId("schedule-import-hours").textContent = t("Days: {days}. Class hours: {hours}.",
+    { days: answer.summary.days.map((day) => day.slice(0, 3)).join(", "), hours: answer.summary.hours.join(", ") });
+  byId("schedule-import-rows").replaceChildren(...answer.summary.sections.map((section) => importRow(section, answer.summary.days)));
 }
 
 byId("schedule-import-check").addEventListener("click", () => {

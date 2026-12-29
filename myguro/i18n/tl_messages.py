@@ -240,6 +240,18 @@ MESSAGES = {
     "{name} already has {subject} with another teacher.": "Nasa ibang teacher na ang {subject} ng {name}.",
     "All the periods of this subject are already in the timetable.": "Nasa timetable na ang lahat ng period ng subject na ito.",
     "{value} already has a class then. Choose a free period.": "May class na ang {value} sa oras na iyan. Pumili ng libreng period.",
+    "A day can have at most {MAX_PERIODS} periods.": "Hanggang {MAX_PERIODS} na period lang sa isang araw.",
+    "Add at least one period.": "Magdagdag ng kahit isang period.",
+    "Choose at least one school day.": "Pumili ng kahit isang araw ng pasok.",
+    "Every grade and every day must have the same class hours.": "Dapat pareho ang oras ng klase ng bawat grade at bawat araw.",
+    "Not saved. These subjects are only on days or periods you removed: {names}. Change their days or periods first.": "Hindi na-save. Nasa mga araw o period lang na inalis mo ang mga subject na ito: {names}. Baguhin muna ang mga araw o period nila.",
+    "The period {start} to {end} must end after it starts.": "Dapat matapos ang period na {start} hanggang {end} pagkatapos nitong magsimula.",
+    "The periods {start} to {end} and {next_start} to {next_end} overlap.": "Nagsasapawan ang mga period na {start} hanggang {end} at {next_start} hanggang {next_end}.",
+    "Write one official time, or {days} with a comma between them.": "Magsulat ng isang official time, o {days} na may comma sa pagitan.",
+    "Write the class hours again.": "Isulat ulit ang oras ng klase.",
+    "Write the start and end time of every period.": "Isulat ang simula at katapusan ng bawat period.",
+    "{day} is not a school day in the Class hours sheet.": "Hindi araw ng pasok ang {day} sa Class hours sheet.",
+    "{day} is not a school day in the Class hours sheet. It is not used.": "Hindi araw ng pasok ang {day} sa Class hours sheet. Hindi ito ginamit.",
     "Choose if students may have gaps.": "Piliin kung puwedeng may gap ang mga student.",
     "No timetable without gaps was found, so nothing was changed. Still with a gap: {where}. Build again, or loosen the days, periods or teacher limits.":
         "Walang nahanap na timetable na walang gap, kaya walang binago. May gap pa: {where}. I-build ulit, o luwagan ang mga araw, period o limit ng teacher.",
@@ -247,19 +259,19 @@ MESSAGES = {
     "{per_week} periods a week do not fit in the days and periods you chose.":
         "Hindi kasya ang {per_week} na period sa isang linggo sa mga araw at period na pinili mo.",
     "Choose at least {value} periods for {per_day} sessions a day.": "Pumili ng hindi bababa sa {value} period para sa {per_day} session sa isang araw.",
-    "Periods: write period numbers from 1 to {PERIODS}, such as 1, 2 or 4-6.": "Periods: magsulat ng mga numero ng period mula 1 hanggang {PERIODS}, tulad ng 1, 2 o 4-6.",
+    "Periods: write period numbers from 1 to {period_count}, such as 1, 2 or 4-6.": "Periods: magsulat ng mga numero ng period mula 1 hanggang {period_count}, tulad ng 1, 2 o 4-6.",
     "{value} needs {value2} periods, but only {open_slots} of the days and periods chosen for it are open.":
         "Kailangan ng {value} ng {value2} na period, pero {open_slots} lang ang bukas sa mga araw at period na pinili para dito.",
     "{value} of {value2} needs at least {size} periods in the Section rules sheet for {value3} sessions a day.":
         "Kailangan ng {value} ng {value2} ng hindi bababa sa {size} period sa Section rules sheet para sa {value3} session sa isang araw.",
     "{value} of {value2} needs {value3} periods, but {name} can only teach {room} in its days and periods.":
         "Kailangan ng {value} ng {value2} ng {value3} na period, pero {room} lang ang kayang ituro ni {name} sa mga araw at period nito.",
-    "Sessions a day must be a whole number from 1 to {PERIODS}.": "Ang mga session sa isang araw ay dapat buong numero mula 1 hanggang {PERIODS}.",
+    "Sessions a day must be a whole number from 1 to {period_count}.": "Ang mga session sa isang araw ay dapat buong numero mula 1 hanggang {period_count}.",
     "Not saved. {per_week} a week with {per_day} a day needs {value} days, but only {days} can be used. Choose a bigger number in A day, or more days.":
         "Hindi na-save. Ang {per_week} sa isang linggo na {per_day} sa isang araw ay nangangailangan ng {value} araw, pero {days} lang ang puwede. Pumili ng mas malaking numero sa Sa isang araw, o dagdagan ang mga araw.",
     "{value} of {value2}: {value3} sessions a week do not fit on {days} days with {value4} a day.":
         "{value} ng {value2}: hindi kasya ang {value3} na session sa isang linggo sa {days} araw kung {value4} sa isang araw.",
-    "{value} is on {days} days a week, it should be on {needed}.": "Nasa {days} araw sa isang linggo ang {value}, dapat ay {needed} lang.",
+    "{value} is on {used} days a week, it should be on {needed}.": "Nasa {used} araw sa isang linggo ang {value}, dapat ay {needed} lang.",
     # --- Schedule side by side ---
     "Choose the periods again.":
         "Piliin ulit ang mga period.",
@@ -276,27 +288,23 @@ MESSAGES = {
         "Pumili ng Word file (.docx).",
     "Write at most {MAX_CELL_LENGTH} characters in a cell.":
         "Hanggang {MAX_CELL_LENGTH} na characters lang sa isang cell.",
-    "Write one official time, or five with a comma between them.":
-        "Magsulat ng isang official time, o lima na may comma sa pagitan.",
     "Keep the first column of this sheet as it is in the form.":
         "Huwag baguhin ang unang column ng sheet na ito.",
     # --- Schedule import from Excel ---
     "A name can be at most {MAX_NAME_LENGTH} characters.":
         "Ang pangalan ay hanggang {MAX_NAME_LENGTH} na characters lang.",
-    "A period is {PERIOD_MINUTES} minutes. The minutes in this row are not used.":
-        "{PERIOD_MINUTES} minutes ang isang period. Hindi ginamit ang minutes sa row na ito.",
+    "A period is {minutes} minutes. The minutes in this row are not used.":
+        "{minutes} minutes ang isang period. Hindi ginamit ang minutes sa row na ito.",
     "A subject can be at most {MAX_SHORT_LENGTH} characters. Use a shorter name.":
         "Ang subject ay hanggang {MAX_SHORT_LENGTH} na characters lang. Gumamit ng mas maikling pangalan.",
     "Choose Must or Prefer.":
         "Pumili ng Must o Prefer.",
     "Grade, strand and room can be at most {MAX_SHORT_LENGTH} characters.":
         "Ang grade, strand at room ay hanggang {MAX_SHORT_LENGTH} na characters lang.",
-    "Most periods a day and longest gap must be whole numbers up to {PERIODS}.":
-        "Dapat buong numero hanggang {PERIODS} ang pinakamaraming period sa isang araw at pinakamahabang gap.",
-    "MyGuro has {PERIODS} periods a day, but {value} are listed.":
-        "{PERIODS} ang period ng MyGuro sa isang araw, pero {value} ang nakalista.",
-    "Sessions a week must be a whole number from 1 to {MAX_PER_WEEK}.":
-        "Dapat buong numero mula 1 hanggang {MAX_PER_WEEK} ang sessions sa isang linggo.",
+    "Most periods a day and longest gap must be whole numbers up to {periods_a_day}.":
+        "Dapat buong numero hanggang {periods_a_day} ang pinakamaraming period sa isang araw at pinakamahabang gap.",
+    "Sessions a week must be a whole number from 1 to {slots}.":
+        "Dapat buong numero mula 1 hanggang {slots} ang sessions sa isang linggo.",
     "The file has no \"{title}\" sheet. Download the form and fill it in.":
         "Walang \"{title}\" na sheet ang file. I-download ang form at sagutan ito.",
     "The number of sections is {value} but {value2} are listed.":
@@ -315,8 +323,6 @@ MESSAGES = {
         "Walang mga subject.",
     "There is no active teacher account with the username {username}.":
         "Walang active na teacher account na may username na {username}.",
-    "This period is {start} to {end} in MyGuro. Other class hours are not available yet.":
-        "{start} hanggang {end} ang period na ito sa MyGuro. Hindi pa available ang ibang oras ng klase.",
     "This sheet is not read. Use Teacher limits or Section rules.":
         "Hindi binabasa ang sheet na ito. Gamitin ang Teacher limits o Section rules.",
     "Write the days like Mon, Tue, Wed or Mon to Wed.":
@@ -335,8 +341,8 @@ MESSAGES = {
         "May rule na ang {name} para sa {subject}.",
     "{name} already has {subject}, with {value}.":
         "May {subject} na ang {name}, kay {value}.",
-    "{name} has {total} periods a week but only {MAX_PER_WEEK} fit.":
-        "May {total} na period sa isang linggo ang {name} pero {MAX_PER_WEEK} lang ang kasya.",
+    "{name} has {total} periods a week but only {slots} fit.":
+        "May {total} na period sa isang linggo ang {name} pero {slots} lang ang kasya.",
     "{name} has {total} periods a week to teach but can only teach {room}.":
         "May {total} na period sa isang linggo na ituturo si {name} pero {room} lang ang kaya niya.",
     "{name} is not in the Sections sheet.":
@@ -355,8 +361,8 @@ MESSAGES = {
         "Hindi section o strand sa Sections sheet ang {target}.",
     "{value} of {value2} needs {value3} periods on its days, but {name} can only teach {room} then.":
         "Kailangan ng {value} ng {value2} ng {value3} na period sa mga araw nito, pero {room} lang ang kayang ituro ni {name} sa mga iyon.",
-    "{value}: write period numbers from 1 to {PERIODS}, such as 6 or 4-6, or All.":
-        "{value}: magsulat ng numero ng period mula 1 hanggang {PERIODS}, gaya ng 6 o 4-6, o All.",
+    "{day}: write period numbers from 1 to {periods_a_day}, such as 6 or 4-6, or All.":
+        "{day}: magsulat ng numero ng period mula 1 hanggang {periods_a_day}, gaya ng 6 o 4-6, o All.",
     "{other} and {name} look alike. Check if they are the same.":
         "Magkahawig ang {other} at {name}. I-check kung iisa lang sila.",
     # --- Log, chat, others ---

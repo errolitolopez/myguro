@@ -13,8 +13,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from myguro.config import GENERATED_BY
-from myguro.domain.schedule import BREAK_AFTER, DAY_NAMES, PERIOD_TIMES
-from myguro.domain.schedule_import import MAX_PER_WEEK, PERIOD_MINUTES, PERIODS
+from myguro.domain.schedule_week import DAY_NAMES, DEFAULT_WEEK
 from myguro.errors import ValidationError
 from myguro.imports import cell_text
 
@@ -37,7 +36,8 @@ SHEETS = {
                  [("Section", "section", 24), ("Grade", "grade", 9), ("Strand", "strand", 14), ("Room", "room", 12),
                   ("Adviser", "adviser", 30), ("Subjects (separate with commas)", "subjects", 62)]),
     "hours": ("3. Class hours", False,
-              "The periods MyGuro uses now. Other class hours are not available yet.",
+              "The school days and class hours, the same for every section. Importing changes them on the Schedule page. One row per "
+              "period, in order; the time left between two periods is a break. Empty: the ones on the page stay.",
               [("Grade", "grade", 11), ("Days", "days", 18), ("Period or break", "period", 24),
                ("Start time", "start", 14), ("End time", "end", 14), ("Notes", None, 40)]),
     "limits": ("4. Teacher limits", False,
@@ -56,7 +56,7 @@ SHEETS = {
 WORD_SHEETS = {
     "people": ("1. Teachers", True,
                "One row per teacher; the first column is the name in the teaching load. Official time: one time for every "
-               "day, or five with a comma between them. Other load: name: minutes, with a ; between them, such as "
+               "day, or one for each school day with a comma between them. Other load: name: minutes, with a ; between them, such as "
                "Adviser 12-A; Preparation of Teaching & Learning Materials: 600. Empty cells become placeholders.",
                [("Teacher", "teacher", 18), ("Full name", "name", 30), ("Position", "position", 24),
                 ("C.S. eligibility", "eligibility", 12), ("PRC no.", "prc", 13), ("Years in service", "years", 12),
@@ -69,7 +69,8 @@ WORD_SHEETS = {
                  [("Subject", "subject", 32), ("Full name", "name", 66)]),
 }
 README_SHEET = "Read first"
-OPTIONAL_FIELDS = {"per_day", "periods"}  # columns that older copies of the form do not have
+# Columns that older copies of the form do not have; Saturday and Sunday are only there when they are school days
+OPTIONAL_FIELDS = {"per_day", "periods", "day5", "day6"}
 
 
 def titles(sheets=SHEETS):
@@ -142,12 +143,12 @@ LINE = Side(style="thin", color="BFBFBF")
 BOX = Border(left=LINE, right=LINE, top=LINE, bottom=LINE)
 CENTRED = {"grade", "count", "per_week", "per_day", "minutes", "room", "start", "end", "max_per_day", "max_gap", "mode", "periods", None,
            *(f"day{day}" for day in range(len(DAY_NAMES)))}
-SPARE_ROWS = {"load": 60, "sections": 25, "hours": 0, "limits": 25, "rules": 20, "people": 5, "items": 0, "subjects": 5}
+SPARE_ROWS = {"load": 60, "sections": 25, "hours": 8, "limits": 25, "rules": 20, "people": 5, "items": 0, "subjects": 5}
 
 EXAMPLES = {
     "load": [{"teacher": "DELA CRUZ (example)", "subject": "PHILO", "grade": 12, "count": 2, "per_week": 5,
-              "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A, 12-SAMPLE B"},
-             {"subject": "CPAR", "grade": 12, "count": 1, "per_week": 4, "minutes": PERIOD_MINUTES, "sections": "12-SAMPLE A",
+              "minutes": 50, "sections": "12-SAMPLE A, 12-SAMPLE B"},
+             {"subject": "CPAR", "grade": 12, "count": 1, "per_week": 4, "minutes": 50, "sections": "12-SAMPLE A",
               "per_day": 2}],
     "sections": [{"section": "12-SAMPLE A (example)", "grade": 12, "strand": "HUMSS", "room": "101",
                   "adviser": "DELA CRUZ, JUAN", "subjects": "PHILO, CPAR"}],
@@ -156,24 +157,29 @@ EXAMPLES = {
 }
 
 
-def class_hours():
-    """The rows of the Class hours sheet: MyGuro's periods and the health break."""
-    clock = [tuple(time(*map(int, text.split(":"))) for text in pair) for pair in PERIOD_TIMES]
+def class_hours(week):
+    """The rows of the Class hours sheet: the school's periods and breaks."""
+    clock = [tuple(time(*map(int, text.split(":"))) for text in pair) for pair in week.times]
+    usual = week.days == DEFAULT_WEEK.days
+    days = "Mon to Fri" if usual else ", ".join(name[:3] for name in week.day_names)
     rows = []
     for index, (start, end) in enumerate(clock):
-        rows.append({"grade": "Both", "days": "Mon to Fri", "period": f"Period {index + 1}", "start": start, "end": end})
-        if index == BREAK_AFTER:
-            rows.append({"grade": "Both", "days": "Mon to Fri", "period": "Break", "start": end, "end": clock[index + 1][0]})
+        rows.append({"grade": "Both", "days": days, "period": f"Period {index + 1}", "start": start, "end": end})
+        if week.pause_after(index):
+            rows.append({"grade": "Both", "days": days, "period": "Break", "start": end, "end": clock[index + 1][0]})
     return rows
 
 
-def schedule_xlsx_bytes(rows=None):
-    """The form to fill in, with example rows; or, given {sheet key: [{field: value}]}, that data in the same form."""
+def schedule_xlsx_bytes(rows=None, week=DEFAULT_WEEK):
+    """The form to fill in, with example rows; or, given {sheet key: [{field: value}]}, that data in the same form.
+    week: the school's days and class hours."""
     workbook = Workbook()
     readme_sheet(workbook.active)
     for key, (title, _, note, columns) in SHEETS.items():
-        filled = class_hours() if key == "hours" else (EXAMPLES[key] if rows is None else rows[key])
-        write_sheet(workbook.create_sheet(title), key, title, note, columns, filled, rows is None and key != "hours")
+        # Monday to Friday always have a column, the weekend only when it has classes
+        columns = [column for column in columns if column[1] not in ("day5", "day6") or int(column[1][3:]) in week.days]
+        filled = class_hours(week) if key == "hours" else (EXAMPLES[key] if rows is None else rows[key])
+        write_sheet(workbook.create_sheet(title), key, title, note, columns, filled, rows is None and key != "hours", week)
     return finished(workbook)
 
 
@@ -211,7 +217,7 @@ def readme_sheet(page):
         cell.alignment = Alignment(wrap_text=True, vertical="center")
 
 
-def write_sheet(page, key, title, note, columns, filled, examples):
+def write_sheet(page, key, title, note, columns, filled, examples, week=DEFAULT_WEEK):
     page["A1"], page["A2"] = title, note
     page["A1"].font, page["A2"].font = Font(name=FONT, size=14, bold=True), Font(name=FONT, size=10)
     page["A2"].alignment = Alignment(wrap_text=True, vertical="top")
@@ -239,11 +245,14 @@ def write_sheet(page, key, title, note, columns, filled, examples):
             page.cell(number, 7).fill = PatternFill()
     if key == "load":
         add_check(page, f"D5:D{last}", type="whole", operator="between", formula1="1", formula2="100")
-        add_check(page, f"E5:E{last}", type="whole", operator="between", formula1="1", formula2=str(MAX_PER_WEEK))
-        add_check(page, f"I5:I{last}", type="whole", operator="between", formula1="1", formula2=str(PERIODS))
+        add_check(page, f"E5:E{last}", type="whole", operator="between", formula1="1", formula2=str(week.slots))
+        add_check(page, f"I5:I{last}", type="whole", operator="between", formula1="1", formula2=str(week.period_count))
     elif key == "limits":
-        add_check(page, f"G5:G{last}", type="whole", operator="between", formula1="1", formula2=str(PERIODS))
-        add_check(page, f"H5:H{last}", type="whole", operator="between", formula1="0", formula2=str(PERIODS))
+        for index, (_, field, _) in enumerate(columns, start=1):
+            if field in ("max_per_day", "max_gap"):
+                letter = page.cell(4, index).column_letter
+                add_check(page, f"{letter}5:{letter}{last}", type="whole", operator="between",
+                          formula1="1" if field == "max_per_day" else "0", formula2=str(week.period_count))
     elif key == "rules":
         add_check(page, f"D5:D{last}", type="list", formula1='"Must,Prefer"')
     page.freeze_panes = "A5"

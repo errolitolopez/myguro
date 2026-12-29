@@ -317,3 +317,46 @@ def test_a_period_that_was_not_placed_is_put_in_a_free_one_by_hand(admin):
     assert place(end).status_code == 200
     assert admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"][end][day]["subject"] == "ART"
     assert admin.get("/api/schedule").get_json()["missing"] == [] and place(end).status_code == 400
+
+
+def test_days_and_periods_are_added_and_removed_and_the_rest_moves_with_them(admin):
+    one, _, t1, *_ = setup(admin)
+    admin.put(f"/api/schedule/teachers/{t1}", json={"name": "Teacher One", "blocked": [[0, 0], [4, 5]]})
+    math = {"section_id": one, "subject": "MATH", "teacher_id": t1, "per_week": 5, "days": [], "periods": [5]}
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    before = admin.get("/api/schedule").get_json()
+    times = [{"start": start, "end": end, "was": was} for was, (start, end) in enumerate(before["week"]["times"])]
+
+    def save(days, periods, **more):
+        return admin.put("/api/schedule/week", json={"days": days, "periods": periods, **more})
+
+    # A Saturday and an early period, written last: the periods are sorted, and every class keeps its own time
+    early = {"start": "05:00", "end": "05:50", "was": None}
+    rows = admin.get(f"/api/schedule/sections/{one}/grid").get_json()["rows"]
+    assert save([0, 1, 2, 3, 4, 5], [*times, early]).get_json() == {"saved": True, "lost": 0}
+    grid = admin.get(f"/api/schedule/sections/{one}/grid").get_json()
+    assert grid["days"][-1] == "Saturday" and grid["periods"][0]["label"] == "5:00 - 5:50"
+    assert grid["rows"] == [[None] * 6] + [[*row, None] for row in rows]
+    assert next(t["blocked"] for t in admin.get("/api/schedule").get_json()["teachers"] if t["id"] == t1) == [[0, 1], [4, 6]]
+    assert admin.post("/api/schedule/generate", json={"seed": 1}).get_json()["unplaced"] == []
+
+    # Without Monday the classes there leave the timetable, but only after a yes
+    now = [{"start": start, "end": end, "was": was} for was, (start, end) in enumerate(admin.get("/api/schedule").get_json()["week"]["times"])]
+    admin.put("/api/schedule/published", json={"published": True})
+    asked = save([1, 2, 3, 4, 5], now).get_json()
+    assert not asked["saved"] and asked["lost"] and admin.get("/api/schedule").get_json()["days"][0] == "Monday"
+    assert save([1, 2, 3, 4, 5], now, sure=True).get_json()["saved"]
+    after = admin.get("/api/schedule").get_json()
+    assert after["days"][0] == "Tuesday" and not after["published"]
+    assert sum(item["count"] for item in after["missing"]) == asked["lost"]
+
+    # Refused: a subject with no period left, wrong hours, no day
+    assert admin.put("/api/schedule/assignments", json=math).status_code == 200
+    assert save([1, 2, 3, 4, 5], [p for p in now if p["was"] != 5], sure=True).status_code == 400
+    assert save([], now).status_code == 400 and save([0], []).status_code == 400
+    assert save([0], [{"start": "07:00", "end": "08:00"}, {"start": "07:30", "end": "08:30"}]).status_code == 400
+    assert save([0], [{"start": "08:00", "end": "07:00"}]).status_code == 400
+
+
+def test_only_the_admin_changes_the_class_hours(teacher):
+    assert teacher.put("/api/schedule/week", json={}).status_code == 403

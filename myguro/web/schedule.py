@@ -43,14 +43,14 @@ def excel_answer(content, name):
 @role_required_page("admin")
 def blank_form():
     """The Excel form to fill in, with example rows."""
-    return excel_answer(schedule_xlsx_bytes(), "MyGuro schedule form.xlsx")
+    return excel_answer(schedule_xlsx_bytes(week=service().week), "MyGuro schedule form.xlsx")
 
 
 @bp.get("/schedule/data.xlsx")
 @role_required_page("admin")
 def current_data():
     """The current sections, teachers and subjects in the same form, to edit and import again."""
-    return excel_answer(schedule_xlsx_bytes(service().export_rows()), "MyGuro schedule data.xlsx")
+    return excel_answer(schedule_xlsx_bytes(service().export_rows(), service().week), "MyGuro schedule data.xlsx")
 
 
 @bp.post("/api/schedule/import")
@@ -138,6 +138,13 @@ def api_overview():
 @role_required_api("admin")
 def api_rules():
     return jsonify(rules=service().set_rules(json_body()))
+
+
+@bp.put("/api/schedule/week")
+@role_required_api("admin")
+def api_week():
+    """{days, periods, sure}: change the school days and the class hours (see ScheduleService.set_week)."""
+    return jsonify(service().set_week(json_body()))
 
 
 @bp.post("/api/schedule/sections")

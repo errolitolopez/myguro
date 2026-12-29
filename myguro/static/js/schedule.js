@@ -88,6 +88,8 @@ function renderAll() {
   byId("rule-gap").value = data.rules.max_gap;
   byId("rule-no-gaps").checked = data.rules.no_student_gaps;
   byId("rule-day").value = data.rules.max_per_day === null ? "" : data.rules.max_per_day;
+  ["rule-gap", "rule-day", "teacher-gap", "teacher-day"].forEach((id) => { byId(id).max = data.periods.length; });
+  renderWeek(); // in schedule-week.js
   renderViewSelect();
 }
 
@@ -389,7 +391,7 @@ function checkMenu(name, items, ticked, label) {
   button.dataset.bsAutoClose = "outside"; // stays open while ticking
   button.setAttribute("aria-expanded", "false");
   const refresh = () => {
-    button.textContent = label([...chosen].sort());
+    button.textContent = label([...chosen].sort((a, b) => a - b));
     button.setAttribute("aria-label", `${name}: ${button.textContent}`);
   };
   const menu = el("div", "dropdown-menu px-3");
@@ -509,9 +511,10 @@ function assignmentRow(assignment) {
   return row;
 }
 
-// daysNote({days: [0, 1, 2], days_must: true}) -> "Only on Mon, Tue, Wed" (in the import's preview)
-function daysNote(assignment) {
-  const days = assignment.days.map((day) => data.days[day].slice(0, 3)).join(", ");
+// daysNote({days: [0, 1, 2], days_must: true}, ["Monday", ...]) -> "Only on Mon, Tue, Wed" (in the import's preview, where
+// the file can have other school days than the page)
+function daysNote(assignment, dayNames) {
+  const days = assignment.days.map((day) => dayNames[day].slice(0, 3)).join(", ");
   return assignment.days_must ? t("Only on {days}", { days }) : t("On {days} first, then the other days", { days });
 }
 
@@ -754,4 +757,5 @@ byId("view-select").addEventListener("change", () => {
   showTimetable();
 });
 
-load();
+// Not right away: the scripts after this one are needed to draw the page
+document.addEventListener("DOMContentLoaded", load);

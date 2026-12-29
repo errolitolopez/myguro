@@ -17,12 +17,12 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Mm, Pt, RGBColor
 
-from myguro.domain.schedule import BREAK_AFTER, DAY_NAMES, PERIOD_TIMES
-from myguro.domain.schedule_import import PERIOD_MINUTES
+from myguro.domain.schedule_week import LONGEST_HEALTH_BREAK, twelve_hour
 from myguro.errors import ValidationError
 
 FONT = "Times New Roman"
 PHOTO = os.path.join(os.path.dirname(__file__), "images", "photo-placeholder.png")
+SHORT_DAYS = ("MON", "TUE", "WED", "THUR", "FRI", "SAT", "SUN")
 LETTERHEAD_PLACEHOLDER = "[School letterhead]"
 WIDTH = 7.3  # inches: the tables are a little wider than the text, as in the school's file
 LEFT, CENTER, RIGHT = WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.RIGHT
@@ -160,32 +160,32 @@ def gap(document, size=6):
 
 # --- the parts of a page ---------------------------------------------------------------------------------
 
-def week_table(document, cells, note):
-    """The timetable. cells = {(day, period): (first line, second line)}; note = a row under it, or ""."""
-    widths = [1.1, 0.4] + [(WIDTH - 1.5) / len(DAY_NAMES)] * len(DAY_NAMES)
+def clock_text(start, end):
+    """("12:10", "13:00") -> "12:10 - 1:00pm"."""
+    (first, _), (last, half) = twelve_hour(start), twelve_hour(end)
+    return f"{first} - {last}{half.lower()}"
+
+
+def week_table(document, week, cells, note):
+    """The timetable. week = the school's Week, cells = {(day, period): (first line, second line)}; note = a row under it, or ""."""
+    widths = [1.1, 0.4] + [(WIDTH - 1.5) / week.day_count] * week.day_count
     table = new_table(document, widths)
-    add_row(table, widths, [("TIME", 1, BOLD), ("MIN", 1, BOLD)] + [(day.upper(), 1, BOLD) for day in DAY_NAMES])
-    for period, (start, end) in enumerate(PERIOD_TIMES):
-        found = [cells.get((day, period), ("", "")) for day in range(len(DAY_NAMES))]
-        top = add_row(table, widths, [(f"{start} - {end}am", 1, BOLD), (PERIOD_MINUTES, 1, BOLD)]
+    add_row(table, widths, [("TIME", 1, BOLD), ("MIN", 1, BOLD)] + [(day.upper(), 1, BOLD) for day in week.day_names])
+    for period, (start, end) in enumerate(week.times):
+        found = [cells.get((day, period), ("", "")) for day in range(week.day_count)]
+        top = add_row(table, widths, [(clock_text(start, end), 1, BOLD), (week.lengths[period], 1, BOLD)]
                       + [(cell[0], 1, {"bold": True, "size": 9 if len(cell[0]) <= 12 else 7}) for cell in found])
         below = add_row(table, widths, [("", 1, {}), ("", 1, {})] + [(cell[1], 1, {"size": 8 if len(cell[1]) <= 15 else 6.5}) for cell in found])
         for index in (0, 1):  # the time covers both lines
             merged = top[index].merge(below[index])
             for extra in merged.paragraphs[1:]:
                 extra._p.getparent().remove(extra._p)
-        if period == BREAK_AFTER:
-            after = PERIOD_TIMES[period + 1][0]
-            add_row(table, widths, [(f"{end} - {after}am", 1, BOLD), (minutes_between(end, after), 1, BOLD),
-                                    ("HEALTH BREAK", len(DAY_NAMES), BOLD)])
+        pause = week.pause_after(period)
+        if pause:
+            add_row(table, widths, [(clock_text(end, week.times[period + 1][0]), 1, BOLD), (pause, 1, BOLD),
+                                    ("BREAK" if pause > LONGEST_HEALTH_BREAK else "HEALTH BREAK", week.day_count, BOLD)])
     if note:
         add_row(table, widths, [(note, len(widths), {})])
-
-
-def minutes_between(start, end):
-    """("8:30", "8:45") -> 15."""
-    (h1, m1), (h2, m2) = (map(int, text.split(":")) for text in (start, end))
-    return (h2 - h1) * 60 + m2 - m1
 
 
 def signature(paragraph_of, name, position, name_hint, size=9):
@@ -215,38 +215,39 @@ def signatures(document, info, left):
 def teachers_docx_bytes(letterhead, info, teachers):
     """The teachers' program.
 
-    info: {"term", "year", "note", "prepared", "noted", "recommending", "approved"} (a signatory is (name, position)).
-    teachers: [{"name", "position", "eligibility", "prc", "years", "status", "employee", "official": [five times],
+    info: {"week", "term", "year", "note", "prepared", "noted", "recommending", "approved"} (a signatory is (name, position)).
+    teachers: [{"name", "position", "eligibility", "prc", "years", "status", "employee", "official": [a time for each school day],
         "cells", "load": [(subject name, abbreviation, sections, sessions, minutes)], "other": [(name, minutes or None)]}]
     """
     document = new_document(letterhead)
     for index, teacher in enumerate(teachers):
         title(document, "SENIOR HIGH SCHOOL TEACHERS PROGRAM", info, index == 0)
-        week_table(document, teacher["cells"], info["note"])
+        week_table(document, info["week"], teacher["cells"], info["note"])
         gap(document)
-        teacher_load(document, teacher)
+        teacher_load(document, info["week"], teacher)
         gap(document)
         signatures(document, info, lambda cell, teacher=teacher: conforme(cell, teacher))
     return saved(document)
 
 
-def teacher_load(document, teacher):
-    # OFFICIAL TIME, the five days, then the columns of the subject's numbers
-    widths = [1.3, 0.65, 0.65, 0.65, 0.65, 0.65, 1.3, 0.45, 0.5, 0.5]
+def teacher_load(document, week, teacher):
+    # OFFICIAL TIME, the school days, then the columns of the subject's numbers
+    count = week.day_count
+    widths = [1.3] + [3.25 / count] * count + [1.3, 0.45, 0.5, 0.5]
     table = new_table(document, widths)
-    add_row(table, widths, [("TEACHING LOAD", 6, BOLD), ("Subj. Abbv", 1, BOLD), ("No. of load", 1, TINY),
+    add_row(table, widths, [("TEACHING LOAD", count + 1, BOLD), ("Subj. Abbv", 1, BOLD), ("No. of load", 1, TINY),
                             ("No. of session", 1, TINY), ("No. of mins", 1, TINY)])
     for name, short, sections, sessions, minutes in teacher["load"]:
-        add_row(table, widths, [(name, 6, {"align": LEFT}), (short, 1, {"size": 9 if len(short) <= 12 else 7}),
+        add_row(table, widths, [(name, count + 1, {"align": LEFT}), (short, 1, {"size": 9 if len(short) <= 12 else 7}),
                                 (sections, 1, {}), (sessions, 1, {}), (minutes, 1, {})])
     teaching = sum(item[4] for item in teacher["load"])
-    add_row(table, widths, [("Total Teaching load", 8, {"bold": True, "align": RIGHT}), (teaching, 2, BOLD)])
-    add_row(table, widths, [("OTHER TEACHING LOAD", 8, BOLD), ("No. of mins", 2, BOLD)])
+    add_row(table, widths, [("Total Teaching load", count + 3, {"bold": True, "align": RIGHT}), (teaching, 2, BOLD)])
+    add_row(table, widths, [("OTHER TEACHING LOAD", count + 3, BOLD), ("No. of mins", 2, BOLD)])
     for name, minutes in teacher["other"] or [("[Other teaching load]", "[mins]")]:
-        add_row(table, widths, [(name, 8, {"align": LEFT}), ("" if minutes is None else minutes, 2, {})])
+        add_row(table, widths, [(name, count + 3, {"align": LEFT}), ("" if minutes is None else minutes, 2, {})])
     # With no other load written yet the totals can't be known, so they are placeholders too
     other = sum(minutes or 0 for _, minutes in teacher["other"]) if teacher["other"] else None
-    top = add_row(table, widths, [("OFFICIAL TIME", 1, BOLD)] + [(day, 1, BOLD) for day in ("MON", "TUE", "WED", "THUR", "FRI")]
+    top = add_row(table, widths, [("OFFICIAL TIME", 1, BOLD)] + [(day, 1, BOLD) for day in (SHORT_DAYS[number] for number in week.days)]
                   + [("Total other teaching load", 2, {"bold": True, "size": 8, "align": RIGHT}), (known(other, "mins"), 2, {})])
     below = add_row(table, widths, [("", 1, {})] + [(known(text, "time"), 1, TINY) for text in teacher["official"]]
                     + [("TOTAL", 2, {"bold": True, "align": RIGHT}),
@@ -284,7 +285,7 @@ def sections_docx_bytes(letterhead, info, sections):
         heading = write(document.add_paragraph(), section["name"], size=12, bold=True, align=CENTER)
         write(heading, f"   Room {known(section['room'], 'Room')}", size=10, align=CENTER)
         write(document.add_paragraph(), f"Adviser: {known(section['adviser'], 'Adviser')}", align=CENTER)
-        week_table(document, section["cells"], info["note"])
+        week_table(document, info["week"], section["cells"], info["note"])
         gap(document)
         widths = [2.6, 1.4, 2.1, 0.6, 0.6]
         table = new_table(document, widths)

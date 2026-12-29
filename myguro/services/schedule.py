@@ -1,10 +1,10 @@
 import random
 from collections import Counter
 
-from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, check_inputs, days_needed,
-                                    generate)
-from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
+from myguro.domain.schedule import DEFAULT_RULES, check, check_inputs, days_needed, generate
+from myguro.domain.schedule_import import ScheduleFile, tidy
 from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_periods, clean_section, clean_teacher
+from myguro.domain.schedule_week import DAY_NAMES, clean_week, load_week
 from myguro.errors import NotFoundError, ValidationError, say
 from myguro.repositories import ScheduleRepository
 from myguro.services.base import Service
@@ -15,7 +15,7 @@ MAX_PER_DAY_KEY = "schedule_max_per_day"
 # A swap that breaks one of these is refused; the other broken rules are only warned about.
 HARD_KINDS = ("teacher_double", "teacher_blocked", "too_long_day", "wrong_day", "wrong_period")
 NO_GAPS_KEY = "schedule_no_student_gaps"
-
+WEEK_KEY = "schedule_week"
 
 MAX_MOVES = 100  # unsaved moves in the side by side window
 
@@ -28,11 +28,6 @@ def days_of(row):
 def periods_of(row):
     """The only periods in an assignment's row, "0,1" -> [0, 1]; [] = any."""
     return [int(period) for period in row["periods"].split(",") if period]
-
-
-def period_label(index):
-    start, end = PERIOD_TIMES[index]
-    return f"{start} - {end}"
 
 
 class ScheduleService(Service):
@@ -57,8 +52,8 @@ class ScheduleService(Service):
         return (*HARD_KINDS, "hole") if self.rules()["no_student_gaps"] else HARD_KINDS
 
     def set_rules(self, data):
-        gap = clean_whole(data.get("max_gap"), "Longest gap", 0, len(PERIOD_TIMES))
-        per_day = clean_whole(data.get("max_per_day"), "Most periods a day", 1, len(PERIOD_TIMES), required=False)
+        gap = clean_whole(data.get("max_gap"), "Longest gap", 0, self.week.period_count)
+        per_day = clean_whole(data.get("max_per_day"), "Most periods a day", 1, self.week.period_count, required=False)
         no_gaps = data.get("no_student_gaps", self.rules()["no_student_gaps"])
         if not isinstance(no_gaps, bool):
             raise ValidationError("Choose if students may have gaps.")
@@ -68,6 +63,59 @@ class ScheduleService(Service):
         self.log("schedule.rules_changed", "settings", "Changed the schedule rules.")
         self.commit()
         return self.rules()
+
+    # --- the school's days and class hours --------------------------------------------------------
+
+    @property
+    def week(self):
+        """The school's days and periods as the admin set them (the default week until then)."""
+        return load_week(self.settings.get(WEEK_KEY))
+
+    def broken(self, slots, assignments, teachers):
+        """The rules a timetable breaks (see check)."""
+        week = self.week
+        return check(slots, assignments, teachers, week.period_count, self.rules(), week.day_count)
+
+    def set_week(self, data):
+        """Change the school days and the class hours (see clean_week for the shape). What is on a kept day and period
+        moves with it: the timetable, the teachers' limits, and the days and periods of the subjects.
+        Refused when a subject would have no day or period left. When classes would leave the timetable nothing is saved
+        and the answer is {"saved": False, "lost": how many}, until data["sure"] is true."""
+        old = self.week
+        week, was = clean_week(data, old.period_count)
+        day_to = {place: week.days.index(day) for place, day in enumerate(old.days) if day in week.days}
+        period_to = {before: place for place, before in enumerate(was) if before is not None}
+        times, stuck = [], []
+        for row in self.schedule.assignments():
+            days, only = days_of(row), periods_of(row)
+            new_days = [day_to[day] for day in days if day in day_to]
+            new_only = [period_to[period] for period in only if period in period_to]
+            if (days and not new_days) or (only and not new_only):
+                stuck.append(f"{self.schedule.section(row['section_id'])['name']} {row['subject']}")
+            times.append((row["id"], new_days, row["days_must"], new_only))
+        if stuck:  # with an empty list they would be allowed anywhere, which nobody asked for
+            names = ", ".join(stuck)
+            raise ValidationError(f"Not saved. These subjects are only on days or periods you removed: {names}. "
+                                  "Change their days or periods first.")
+        slots = self.current_slots()
+        kept = [(section, day_to[day], period_to[period], *rest) for section, day, period, *rest in slots
+                if day in day_to and period in period_to]
+        lost = len(slots) - len(kept)
+        if lost and data.get("sure") is not True:
+            return {"saved": False, "lost": lost}
+        for item in times:
+            self.schedule.set_times(*item)
+        for teacher_id, blocked in self.schedule.blocked().items():
+            self.schedule.set_blocked(teacher_id, [(day_to[day], period_to[period]) for day, period in blocked
+                                                   if day in day_to and period in period_to])
+        self.schedule.replace_slots(kept)
+        if lost:  # the teachers should not see a timetable with classes missing
+            self.settings.set(PUBLISHED_KEY, "0")
+        self.settings.set(WEEK_KEY, week.dumps())
+        self.log("schedule.week_changed", "settings", f"Changed the school days and class hours: {week.day_count} days, "
+                 f"{week.period_count} periods a day.")
+        self.commit()
+        return {"saved": True, "lost": lost}
 
     # --- reading ---------------------------------------------------------------------------------
 
@@ -92,10 +140,10 @@ class ScheduleService(Service):
 
     def overview(self):
         """Everything the admin's page shows: the data, the rules, and whether a timetable exists."""
-        blocked = self.schedule.blocked()
+        blocked, week = self.schedule.blocked(), self.week
         assignments, teachers = self.engine_input()
         slots = self.current_slots()
-        problems = check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules()) if slots else []
+        problems = self.broken(slots, assignments, teachers) if slots else []
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         return {
             "sections": [{"id": row["id"], "name": row["name"], "grade": row["grade"], "room": row["room"],
@@ -107,9 +155,10 @@ class ScheduleService(Service):
                             for row in self.schedule.assignments()],
             "accounts": [dict(row) for row in self.schedule.teacher_accounts()],
             "rules": self.rules(),
-            "periods": [{"label": period_label(i), "break_after": i == BREAK_AFTER} for i in range(len(PERIOD_TIMES))],
-            "days": list(DAY_NAMES),
-            "period_minutes": PERIOD_MINUTES,
+            "periods": week.periods_json(),
+            "days": week.day_names,
+            "period_minutes": week.minutes,
+            "week": {"all_days": list(DAY_NAMES), "days": list(week.days), "times": [list(pair) for pair in week.times]},
             "built": bool(slots),
             "published": self.settings.get(PUBLISHED_KEY) == "1",
             "problems": [self.describe(problem, names) for problem in problems],
@@ -132,7 +181,7 @@ class ScheduleService(Service):
         if problem.get("teacher_id") in names:
             text = f"{names[problem['teacher_id']]}: {text}"
         if "day" in problem:
-            text += f" ({DAY_NAMES[problem['day']]})"
+            text += f" ({self.week.day_names[problem['day']]})"
         return text
 
     # --- editing the data ---------------------------------------------------------------------
@@ -189,7 +238,7 @@ class ScheduleService(Service):
             raise ValidationError("That account is already linked to another teacher.")
 
     def add_teacher(self, data):
-        name, user_id, max_gap, max_per_day, blocked = clean_teacher(data)
+        name, user_id, max_gap, max_per_day, blocked = clean_teacher(data, self.week)
         self.check_account(user_id)
         teacher_id = self.schedule.add_teacher(name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
@@ -201,7 +250,7 @@ class ScheduleService(Service):
 
     def update_teacher(self, teacher_id, data):
         self.require_teacher(teacher_id)
-        name, user_id, max_gap, max_per_day, blocked = clean_teacher(data)
+        name, user_id, max_gap, max_per_day, blocked = clean_teacher(data, self.week)
         self.check_account(user_id, teacher_id)
         self.schedule.update_teacher(teacher_id, name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
@@ -222,7 +271,7 @@ class ScheduleService(Service):
         owner = {"section_id": section_id} if teacher_id is None else {"teacher_id": teacher_id}
         wanted = {}
         for item in loads:
-            section, subject, teacher, per_week, _ = clean_assignment({**item, **owner, "per_day": None})
+            section, subject, teacher, per_week, _ = clean_assignment({**item, **owner, "per_day": None}, self.week)
             name = self.require_section(section)["name"]
             if (section, subject) in wanted:
                 raise ValidationError(f"{name} has {subject} twice in the list.")
@@ -255,18 +304,18 @@ class ScheduleService(Service):
     def save_assignment(self, data):
         """Add a subject to a section or change it, without the commit. Without "days", "periods" or "per_day" in data,
         the ones it has now are kept. Returns the id."""
-        section_id, subject, teacher_id, per_week, per_day = clean_assignment(data)
+        section_id, subject, teacher_id, per_week, per_day = clean_assignment(data, self.week)
         section = self.require_section(section_id)
         self.require_teacher(teacher_id)
         before = self.schedule.assignment_of(section_id, subject)
         if "per_day" not in data and before:
             per_day = before["per_day"]
         if "days" in data:
-            chosen, must = clean_days(data)
+            chosen, must = clean_days(data, self.week)
         else:
             chosen, must = (days_of(before), bool(before["days_must"])) if before else ([], True)
-        only = clean_periods(data) if "periods" in data else periods_of(before) if before else []
-        days, day_size = len(chosen) if chosen and must else DAYS, len(only) or len(PERIOD_TIMES)
+        only = clean_periods(data, self.week) if "periods" in data else periods_of(before) if before else []
+        days, day_size = len(chosen) if chosen and must else self.week.day_count, len(only) or self.week.period_count
         if per_day and per_week > per_day * days:
             raise ValidationError(f"Not saved. {per_week} a week with {per_day} a day needs {days_needed(per_week, per_day)} days, "
                                   f"but only {days} can be used. Choose a bigger number in A day, or more days.")
@@ -303,7 +352,7 @@ class ScheduleService(Service):
         """Replace all the schedule data with an Excel file's (rows from read_schedule_file) and build the timetable.
         dry_run only checks it. Any error: nothing is saved. Returns {"errors", "warnings", "summary", "built"}."""
         accounts = {row["username"].lower(): row["id"] for row in self.schedule.teacher_accounts()}
-        file = ScheduleFile(rows, titles, accounts)
+        file = ScheduleFile(rows, titles, accounts, self.week)
         self.keep_links(file.teachers, set(accounts.values()))
         answer = {"errors": file.errors, "warnings": file.warnings, "summary": None, "built": None}
         if file.errors:
@@ -312,6 +361,7 @@ class ScheduleService(Service):
         if dry_run:
             return answer
         self.schedule.clear()
+        self.settings.set(WEEK_KEY, file.week.dumps())
         section_ids, teacher_ids = {}, {}
         for name, item in file.sections.items():
             section_ids[name] = self.schedule.add_section(name, item["grade"], item["room"], item["adviser"])
@@ -348,7 +398,7 @@ class ScheduleService(Service):
         teachers = {row["id"]: row for row in self.schedule.teachers()}
         usernames = {row["id"]: row["username"] for row in self.schedule.teacher_accounts()}
         blocked = self.schedule.blocked()
-        subjects, load, rules = {}, {}, {}
+        subjects, load, rules, week = {}, {}, {}, self.week
         for row in self.schedule.assignments():
             section, days, only = sections[row["section_id"]], tuple(days_of(row)), tuple(periods_of(row))
             subjects.setdefault(section["id"], []).append(row["subject"])
@@ -361,15 +411,15 @@ class ScheduleService(Service):
         for row in teachers.values():
             days = {}
             for day, period in blocked.get(row["id"], []):
-                days.setdefault(f"day{day}", []).append(str(period + 1))
+                days.setdefault(f"day{week.days[day]}", []).append(str(period + 1))
             if days or row["max_per_day"] is not None or row["max_gap"] is not None or row["user_id"] in usernames:
                 limits.append({"teacher": row["name"], "max_per_day": row["max_per_day"], "max_gap": row["max_gap"],
                                "username": usernames.get(row["user_id"]),
-                               **{day: "All" if len(periods) == len(PERIOD_TIMES) else ", ".join(periods)
+                               **{day: "All" if len(periods) == week.period_count else ", ".join(periods)
                                   for day, periods in days.items()}})
         return {
             "load": [{"teacher": teacher, "subject": subject, "grade": grade, "count": len(names), "per_week": per_week,
-                      "minutes": PERIOD_MINUTES, "sections": ", ".join(names), "per_day": per_day or None}
+                      "minutes": week.minutes, "sections": ", ".join(names), "per_day": per_day or None}
                      for (teacher, subject, grade, per_week, per_day), names in sorted(load.items())]
                     # A teacher with no subjects is a name alone, so an import keeps them and their limits
                     + [{"teacher": row["name"]} for row in teachers.values() if row["name"] not in {key[0] for key in load}],
@@ -377,7 +427,7 @@ class ScheduleService(Service):
                           "adviser": row["adviser"], "subjects": ", ".join(subjects.get(row["id"], []))}
                          for row in sections.values()],
             "limits": limits,
-            "rules": [{"target": ", ".join(names), "subject": subject, "days": ", ".join(DAY_NAMES[day][:3] for day in days),
+            "rules": [{"target": ", ".join(names), "subject": subject, "days": ", ".join(week.day_names[day][:3] for day in days),
                        "mode": "Must" if must else "Prefer",
                        "periods": ", ".join(str(period + 1) for period in only)} for (subject, days, must, only), names in rules.items()],
         }
@@ -392,15 +442,15 @@ class ScheduleService(Service):
         assignments, teachers = self.engine_input()
         if not assignments:
             raise ValidationError("Add the sections, teachers and their subjects first.")
-        names = {row["id"]: row["name"] for row in self.schedule.teachers()}
-        impossible = check_inputs(assignments, teachers, len(PERIOD_TIMES))
+        names, week = {row["id"]: row["name"] for row in self.schedule.teachers()}, self.week
+        impossible = check_inputs(assignments, teachers, week.period_count, week.day_count)
         if impossible:  # no search can fix these, and a timetable with lessons missing only confuses
             reasons = " ".join(self.describe(problem, names) for problem in impossible)
             raise ValidationError(f"The schedule can not be built, so nothing was changed. {reasons}")
         seed = (data or {}).get("seed")
         if seed is None:
             seed = random.randrange(1, 10**6)
-        result = generate(assignments, teachers, len(PERIOD_TIMES), self.rules(), seed=seed)
+        result = generate(assignments, teachers, week.period_count, self.rules(), seed=seed, days=week.day_count)
         if self.rules()["no_student_gaps"] and result["gaps"]:
             where = ", ".join(sorted({self.schedule.section(section_id)["name"] for section_id, _ in result["gaps"]}))
             raise ValidationError(f"No timetable without gaps was found, so nothing was changed. Still with a gap: {where}. "
@@ -428,7 +478,7 @@ class ScheduleService(Service):
             cell = data.get(key)
             if not (isinstance(cell, (list, tuple)) and len(cell) == 2):
                 raise ValidationError("Choose two periods.")
-            cells.append((clean_whole(cell[0], "Day", 0, DAYS - 1), clean_whole(cell[1], "Period", 0, len(PERIOD_TIMES) - 1)))
+            cells.append((clean_whole(cell[0], "Day", 0, self.week.day_count - 1), clean_whole(cell[1], "Period", 0, self.week.period_count - 1)))
         if cells[0] == cells[1]:
             raise ValidationError("Choose two different periods.")
         slots = self.current_slots()
@@ -444,8 +494,8 @@ class ScheduleService(Service):
             moved.append((section["id"], *cells[0], second[3], second[4]))
         assignments, teachers = self.engine_input()
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
-        before = check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())
-        after = check(others + moved, assignments, teachers, len(PERIOD_TIMES), self.rules())
+        before = self.broken(slots, assignments, teachers)
+        after = self.broken(others + moved, assignments, teachers)
         known = {self.problem_key(problem) for problem in before}
         new = [problem for problem in after if self.problem_key(problem) not in known]
         refused = [problem for problem in new if problem["kind"] in self.hard_kinds()]
@@ -465,8 +515,8 @@ class ScheduleService(Service):
         assignments, teachers = self.engine_input()
         after = self.with_placed(slots, assignments, {**data, "place": data})
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
-        known = {self.problem_key(problem) for problem in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())}
-        new = [problem for problem in check(after, assignments, teachers, len(PERIOD_TIMES), self.rules())
+        known = {self.problem_key(problem) for problem in self.broken(slots, assignments, teachers)}
+        new = [problem for problem in self.broken(after, assignments, teachers)
                if self.problem_key(problem) not in known]
         refused = [problem for problem in new if problem["kind"] in self.hard_kinds()]
         if refused:
@@ -499,8 +549,8 @@ class ScheduleService(Service):
             placing = isinstance(move, dict) and "place" in move
             slots = self.with_placed(slots, assignments, move) if placing else self.moved(slots, move)
         names = {row["id"]: row["name"] for row in self.schedule.teachers()}
-        known = {self.problem_key(p) for p in check(saved, assignments, teachers, len(PERIOD_TIMES), self.rules())}
-        new = [p for p in check(slots, assignments, teachers, len(PERIOD_TIMES), self.rules())
+        known = {self.problem_key(p) for p in self.broken(saved, assignments, teachers)}
+        new = [p for p in self.broken(slots, assignments, teachers)
                if self.problem_key(p) not in known]
         hard = [p for p in new if p["kind"] in self.hard_kinds()]
         save = data.get("save") is True
@@ -534,8 +584,8 @@ class ScheduleService(Service):
             cell = move.get(key) if isinstance(move, dict) else None
             if not isinstance(cell, dict):
                 raise ValidationError("Choose two periods.")
-            time = (clean_whole(cell.get("day"), "Day", 0, DAYS - 1),
-                    clean_whole(cell.get("period"), "Period", 0, len(PERIOD_TIMES) - 1))
+            time = (clean_whole(cell.get("day"), "Day", 0, self.week.day_count - 1),
+                    clean_whole(cell.get("period"), "Period", 0, self.week.period_count - 1))
             slot = self.view_slots(cell.get("view"), slots).get(time)
             times.append(time)
             if slot:
@@ -552,8 +602,8 @@ class ScheduleService(Service):
         """The slots with one more period of a subject that is not fully in them. Shared by place() and trade()."""
         wanted = move["place"] if isinstance(move["place"], dict) else {}
         section = self.require_section(wanted.get("section_id"))
-        time = (clean_whole(move.get("day"), "Day", 0, DAYS - 1),
-                clean_whole(move.get("period"), "Period", 0, len(PERIOD_TIMES) - 1))
+        time = (clean_whole(move.get("day"), "Day", 0, self.week.day_count - 1),
+                clean_whole(move.get("period"), "Period", 0, self.week.period_count - 1))
         item = next((item for item in self.missing(assignments, slots)
                      if item["section_id"] == section["id"] and item["subject"] == wanted.get("subject")), None)
         if item is None:
@@ -593,10 +643,10 @@ class ScheduleService(Service):
     # --- the weekly grids -------------------------------------------------------------------------
 
     def grid(self, cells):
-        """{"periods", "days", "rows": [[cell or None x 5] per period]} from {(day, period): cell}."""
-        return {"periods": [{"label": period_label(i), "break_after": i == BREAK_AFTER} for i in range(len(PERIOD_TIMES))],
-                "days": list(DAY_NAMES),
-                "rows": [[cells.get((day, period)) for day in range(DAYS)] for period in range(len(PERIOD_TIMES))]}
+        """{"periods", "days", "rows": [[cell or None per day] per period]} from {(day, period): cell}."""
+        week = self.week
+        return {"periods": week.periods_json(), "days": week.day_names,
+                "rows": [[cells.get((day, period)) for day in range(week.day_count)] for period in range(week.period_count)]}
 
     def section_grid(self, section_id, slots=None):
         """The week of a section, from the saved timetable or from these slots (rows of schedule_slots)."""

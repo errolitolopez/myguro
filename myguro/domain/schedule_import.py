@@ -6,11 +6,11 @@ No Flask, no SQL and no Excel: it gets rows of text (schedule_excel.py reads the
 import re
 from difflib import get_close_matches
 
-from myguro.domain.schedule import DAY_NAMES, DAYS, PERIOD_TIMES, open_periods
-from myguro.domain.schedule_input import MAX_NAME_LENGTH, MAX_PER_WEEK, MAX_SHORT_LENGTH
+from myguro.domain.schedule import open_periods
+from myguro.domain.schedule_input import MAX_NAME_LENGTH, MAX_SHORT_LENGTH
+from myguro.domain.schedule_week import DAY_NAMES, make_week
+from myguro.errors import ValidationError
 
-PERIODS = len(PERIOD_TIMES)
-PERIOD_MINUTES = 50
 EXAMPLE_MARK = "(example)"  # a row with this in it shows how to fill the form, and is skipped
 ALL_SECTIONS = re.compile(r"ALL(?: GRADE (\d+))?(?: SECTIONS?)?")
 TIME = re.compile(r"(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?", re.IGNORECASE)
@@ -29,7 +29,7 @@ def split_list(text):
 
 
 def parse_days(text):
-    """"Mon to Wed", "Thu, Fri" or "Monday" -> [0, 1, 2]; None when it can't be read."""
+    """"Mon to Wed", "Thu, Fri" or "Monday" -> [0, 1, 2] (0 = Monday ... 6 = Sunday); None when it can't be read."""
     text = re.sub(r"\b(TO|THRU)\b", "-", tidy(text))
     days = set()
     for part in re.split(r"[,;/&]|\bAND\b", text):
@@ -48,15 +48,15 @@ def _day(name):
     return next((day for day, full in enumerate(DAY_NAMES) if full.upper().startswith(name)), None)
 
 
-def parse_periods(text):
-    """"6", "4-6", "1, 2" or "All" -> [5], counted from 0; None when it can't be read."""
+def parse_periods(text, count):
+    """"6", "4-6", "1, 2" or "All" -> [5], counted from 0, for a day of `count` periods; None when it can't be read."""
     text = tidy(text)
     if text == "ALL":
-        return list(range(PERIODS))
+        return list(range(count))
     periods = set()
     for part in re.split(r"[,;&]", text):
         ends = [end.strip() for end in part.split("-")]
-        if len(ends) > 2 or not all(end.isdecimal() and 1 <= int(end) <= PERIODS for end in ends):
+        if len(ends) > 2 or not all(end.isdecimal() and 1 <= int(end) <= count for end in ends):
             return None
         if int(ends[0]) > int(ends[-1]):
             return None
@@ -86,18 +86,20 @@ class ScheduleFile:
     rows: {"load", "sections", "hours", "limits", "rules"}, each a list of (row number, {field: text}).
     titles: the sheet name of each, to say where a problem is.
     accounts: {username in lowercase: user id} of the teacher accounts that can be linked.
+    week: the school's days and class hours now, kept when the file has none; self.week is the one to use after reading.
     """
 
-    def __init__(self, rows, titles, accounts):
+    def __init__(self, rows, titles, accounts, week):
+        self.week = week
         self.titles = titles
         self.accounts = accounts
         self.errors, self.warnings = [], []
         self.sections = {}  # name -> {"name", "grade", "strand", "room", "adviser", "subjects", "where"}
         self.teachers = {}  # name -> {"name", "user_id", "max_gap", "max_per_day", "blocked", "where"}
         self.assignments = {}  # (section, subject) -> {"section", "subject", "teacher", "per_week", "days", ...}
+        self.read_hours(rows["hours"])  # first: the other sheets count in its days and periods
         self.read_sections(rows["sections"])
         self.read_load(rows["load"])
-        self.read_hours(rows["hours"])
         self.read_limits(rows["limits"])
         self.read_rules(rows["rules"])
         self.compare()
@@ -149,7 +151,7 @@ class ScheduleFile:
         def problem(where, message):
             self.add(self.errors, where, message)
 
-        teacher = ""
+        teacher, week = "", self.week
         for where, row in self.filled("load", rows, "teacher"):
             teacher = tidy(row["teacher"]) or teacher  # a blank name is the same teacher as the row above
             if not any(row[field] for field in ("subject", "count", "per_week", "sections")):
@@ -169,16 +171,16 @@ class ScheduleFile:
                 problem(where, f"A name can be at most {MAX_NAME_LENGTH} characters.")
             if len(subject) > MAX_SHORT_LENGTH:
                 problem(where, f"A subject can be at most {MAX_SHORT_LENGTH} characters. Use a shorter name.")
-            if row["minutes"] and row["minutes"] != str(PERIOD_MINUTES):
-                self.add(self.warnings, where, f"A period is {PERIOD_MINUTES} minutes. The minutes in this row are not used.")
+            if row["minutes"] and row["minutes"] != str(week.minutes):
+                self.add(self.warnings, where, f"A period is {week.minutes} minutes. The minutes in this row are not used.")
             self.add_teacher(teacher, where)
-            per_week = parse_whole(row["per_week"], 1, MAX_PER_WEEK)
+            per_week = parse_whole(row["per_week"], 1, week.slots)
             if per_week is None:
-                problem(where, f"Sessions a week must be a whole number from 1 to {MAX_PER_WEEK}.")
+                problem(where, f"Sessions a week must be a whole number from 1 to {week.slots}.")
                 continue
-            per_day = parse_whole(row["per_day"], 1, PERIODS) if row["per_day"] else None
+            per_day = parse_whole(row["per_day"], 1, week.period_count) if row["per_day"] else None
             if row["per_day"] and per_day is None:
-                problem(where, f"Sessions a day must be a whole number from 1 to {PERIODS}.")
+                problem(where, f"Sessions a day must be a whole number from 1 to {week.period_count}.")
             names = self.load_sections(where, row["sections"])
             if not names:
                 continue
@@ -221,7 +223,7 @@ class ScheduleFile:
         return [name for name in names if name in self.sections]
 
     def read_hours(self, rows):
-        """The periods are fixed for now, so other class hours are an error instead of being ignored."""
+        """The school's days and class hours. A grade or some days with other hours is an error: every section has the same."""
         def problem(where, message):
             self.add(self.errors, where, message)
 
@@ -229,19 +231,32 @@ class ScheduleFile:
         for where, row in self.filled("hours", rows, "period"):
             if tidy(row["period"]).startswith("PERIOD"):
                 groups.setdefault((tidy(row["grade"]), tidy(row["days"])), []).append((where, row))
-        for periods in groups.values():
-            if len(periods) != PERIODS:
-                problem(periods[-1][0], f"MyGuro has {PERIODS} periods a day, but {len(periods)} are listed.")
-                continue
-            for (where, row), (start, end) in zip(periods, PERIOD_TIMES):
-                if (clock(row["start"]), clock(row["end"])) != (start, end):
-                    problem(where, f"This period is {start} to {end} in MyGuro. Other class hours are not available yet.")
+        days, times = set(), None
+        for (_, day_text), periods in groups.items():
+            first = periods[0][0]
+            chosen = parse_days(day_text) if day_text else list(self.week.days)
+            found = [(clock(row["start"]), clock(row["end"])) for _, row in periods]
+            wrong = next((where for (where, _), pair in zip(periods, found) if None in pair), None)
+            if chosen is None:
+                problem(first, "Write the days like Mon, Tue, Wed or Mon to Wed.")
+            elif wrong:
+                problem(wrong, "Write the start and end time of every period.")
+            elif times is not None and found != times:
+                problem(first, "Every grade and every day must have the same class hours.")
+            else:
+                days.update(chosen)
+                times = found
+        if times and not self.errors:
+            try:
+                self.week = make_week(sorted(days), times)
+            except ValidationError as error:
+                problem(("hours", None), error.message)
 
     def read_limits(self, rows):
         def problem(where, message):
             self.add(self.errors, where, message)
 
-        seen, linked = set(), set()
+        seen, linked, periods_a_day = set(), set(), self.week.period_count
         for where, row in self.filled("limits", rows, "teacher"):
             name = tidy(row["teacher"])
             if not name:
@@ -255,19 +270,21 @@ class ScheduleFile:
                 problem(where, f"{name} is written twice.")
                 continue
             seen.add(name)
-            for day in range(DAYS):
-                text = row[f"day{day}"]
-                if text:
-                    periods = parse_periods(text)
+            for number, day in enumerate(DAY_NAMES):
+                text = row[f"day{number}"]
+                if text and number not in self.week.days:
+                    self.add(self.warnings, where, f"{day} is not a school day in the Class hours sheet. It is not used.")
+                elif text:
+                    periods = parse_periods(text, periods_a_day)
                     if periods is None:
-                        problem(where, f'{DAY_NAMES[day]}: write period numbers from 1 to {PERIODS}, such as 6 or 4-6, or All.')
+                        problem(where, f"{day}: write period numbers from 1 to {periods_a_day}, such as 6 or 4-6, or All.")
                         continue
-                    teacher["blocked"].update((day, period) for period in periods)
+                    teacher["blocked"].update((self.week.days.index(number), period) for period in periods)
             for field, low in (("max_per_day", 1), ("max_gap", 0)):
                 if row[field]:
-                    teacher[field] = parse_whole(row[field], low, PERIODS)
+                    teacher[field] = parse_whole(row[field], low, periods_a_day)
                     if teacher[field] is None:
-                        problem(where, f"Most periods a day and longest gap must be whole numbers up to {PERIODS}.")
+                        problem(where, f"Most periods a day and longest gap must be whole numbers up to {periods_a_day}.")
             username = row["username"].lower()
             if username:
                 user_id = self.accounts.get(username)
@@ -287,13 +304,19 @@ class ScheduleFile:
         by = {}  # (section, subject) -> "section" or "strand": where its rule came from
         for where, row in self.filled("rules", rows, "target"):
             subject, mode = tidy(row["subject"]), tidy(row["mode"]) or "MUST"
-            only = parse_periods(row["periods"]) if row["periods"] else []
+            only = parse_periods(row["periods"], self.week.period_count) if row["periods"] else []
             days = [] if only and not row["days"] else parse_days(row["days"])  # periods alone: on any day
             if only is None:
-                problem(where, f"Periods: write period numbers from 1 to {PERIODS}, such as 1, 2 or 4-6.")
+                problem(where, f"Periods: write period numbers from 1 to {self.week.period_count}, such as 1, 2 or 4-6.")
                 continue
             if days is None:
                 problem(where, "Write the days like Mon, Tue, Wed or Mon to Wed.")
+            elif set(days) - set(self.week.days):
+                day = next(DAY_NAMES[day] for day in days if day not in self.week.days)
+                problem(where, f"{day} is not a school day in the Class hours sheet.")
+                continue
+            else:
+                days = [self.week.days.index(day) for day in days]
             if mode not in ("MUST", "PREFER"):
                 problem(where, "Choose Must or Prefer.")
             targets = split_list(row["target"])
@@ -317,7 +340,7 @@ class ScheduleFile:
                     elif before != "section":
                         by[(name, subject)] = kind
                         self.assignments[(name, subject)].update(days=days, days_must=mode == "MUST",
-                                                                 periods=[] if len(only) == PERIODS else only)
+                                                                 periods=[] if len(only) == self.week.period_count else only)
 
     # --- the sheets against each other --------------------------------------------------------------
 
@@ -326,7 +349,7 @@ class ScheduleFile:
         def problem(where, message):
             self.add(self.errors, where, message)
 
-        given = {}
+        given, periods, all_days = {}, self.week.period_count, range(self.week.day_count)
         for name, subject in self.assignments:
             given.setdefault(name, []).append(subject)
         for name, section in self.sections.items():
@@ -340,18 +363,18 @@ class ScheduleFile:
                         problem(self.assignments[(name, subject)]["where"],
                                 f"{subject} is not in the subjects of {name} in the Sections sheet.")
             total = sum(self.assignments[(name, subject)]["per_week"] for subject in have)
-            if total > MAX_PER_WEEK:
-                problem(section["where"], f"{name} has {total} periods a week but only {MAX_PER_WEEK} fit.")
+            if total > self.week.slots:
+                problem(section["where"], f"{name} has {total} periods a week but only {self.week.slots} fit.")
         for name, teacher in self.teachers.items():
             mine = [item for item in self.assignments.values() if item["teacher"] == name]
-            total, room = sum(item["per_week"] for item in mine), open_periods(teacher, PERIODS)
+            total, room = sum(item["per_week"] for item in mine), open_periods(teacher, periods, all_days)
             if total > room:
                 problem(teacher["where"], f"{name} has {total} periods a week to teach but can only teach {room}.")
             for item in mine:
                 only_days = item["days"] if item["days"] and item["days_must"] else None
                 if not only_days and not item["periods"]:
                     continue
-                room = open_periods(teacher, PERIODS, only_days or range(DAYS), item["periods"])
+                room = open_periods(teacher, periods, only_days or all_days, item["periods"])
                 if item["per_week"] > room and item["periods"]:
                     problem(item["where"], f"{item['subject']} of {item['section']} needs {item['per_week']} periods, but {name} "
                                            f"can only teach {room} in its days and periods.")
@@ -359,7 +382,7 @@ class ScheduleFile:
                     problem(item["where"], f"{item['subject']} of {item['section']} needs {item['per_week']} periods on its "
                                            f"days, but {name} can only teach {room} then.")
         for item in self.assignments.values():
-            days = len(item["days"]) if item["days"] and item["days_must"] else DAYS
+            days = len(item["days"]) if item["days"] and item["days_must"] else self.week.day_count
             if item["per_day"] and item["per_week"] > item["per_day"] * days:
                 problem(item["where"], f"{item['subject']} of {item['section']}: {item['per_week']} sessions a week do not fit "
                                        f"on {days} days with {item['per_day']} a day.")
@@ -381,6 +404,8 @@ class ScheduleFile:
                           "subjects": [{"subject": i["subject"], "teacher": i["teacher"], "per_week": i["per_week"], "per_day": i["per_day"],
                                         "days": i["days"], "days_must": i["days_must"], "periods": i["periods"]}
                                        for i in items if i["section"] == name]} for name in self.sections],
+            "days": self.week.day_names,
+            "hours": [self.week.label(period) for period in range(self.week.period_count)],
             "teachers": len(self.teachers),
             "periods": sum(item["per_week"] for item in items),
             "not_linked": [name for name, teacher in self.teachers.items() if teacher["user_id"] is None],

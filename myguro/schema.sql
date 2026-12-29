@@ -238,7 +238,8 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 -- The schedule generator (admin enters the data, the app builds the timetable, teachers see their own).
--- Periods are the same for every section (domain/schedule.py PERIOD_TIMES); days are 0 = Monday ... 4 = Friday.
+-- Days and periods are places (from 0) in the school's week, the same for every section: the setting schedule_week, or
+-- domain/schedule_week.py DEFAULT_WEEK. Changing the week renumbers them (services/schedule.py set_week).
 CREATE TABLE IF NOT EXISTS schedule_sections (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- "12-STEM Ingenuity"

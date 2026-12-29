@@ -1,7 +1,7 @@
 // The weekly timetable table, shared by the admin's page and the teacher's own page.
 
 // scheduleGrid(grid, makeCell) fills #schedule-head and #schedule-body from the server's grid
-// ({periods: [{label, break_after}], days: [...], rows: [[cell or null x days] per period]}).
+// ({periods: [{label, break_after, long_break}], days: [...], rows: [[cell or null x days] per period]}).
 // makeCell(cell, day, period) returns the <td> for one period; a null cell is a free period.
 // Give head and body (a <thead> and a <tbody>) to fill another table instead.
 function scheduleGrid(grid, makeCell, head = document.getElementById("schedule-head"), body = document.getElementById("schedule-body")) {
@@ -26,12 +26,12 @@ function scheduleGrid(grid, makeCell, head = document.getElementById("schedule-h
     cells.forEach((cell, day) => row.append(makeCell(cell, day, period)));
     rows.push(row);
     if (grid.periods[period].break_after) {
-      // The health break is not a period: one thin row across the week
+      // A break is not a period: one thin row across the week
       const pause = document.createElement("tr");
       const label = document.createElement("td");
       label.colSpan = grid.days.length + 1;
       label.className = "text-body-secondary small py-0";
-      label.textContent = t("Health break");
+      label.textContent = grid.periods[period].long_break ? t("Break") : t("Health break");
       pause.append(label);
       rows.push(pause);
     }

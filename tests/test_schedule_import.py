@@ -4,6 +4,7 @@ import io
 
 from openpyxl import load_workbook
 
+from myguro.domain.schedule_week import Week
 from myguro.schedule_excel import schedule_xlsx_bytes
 
 
@@ -98,14 +99,29 @@ def test_problems_are_listed_by_sheet_and_row_and_nothing_is_saved(admin):
     assert admin.get("/api/schedule").get_json()["sections"] == []
 
 
-def test_other_class_hours_and_other_files_are_refused(admin):
+def test_class_hours_in_the_file_become_the_schools(admin):
+    week = Week((0, 1, 2, 3, 5), (("7:00", "8:00"), ("8:00", "9:00"), ("9:30", "10:30"), ("10:30", "11:30"), ("12:30", "13:30")))
+    changed = rows(limits=[{"teacher": "REYES", "day5": "5"}], rules=[{"target": "12-B", "subject": "PEH", "days": "Sat", "mode": "Must"}])
+    assert send(admin, schedule_xlsx_bytes(changed, week)).get_json()["errors"] == []
+    data = admin.get("/api/schedule").get_json()
+    assert data["days"][-1] == "Saturday" and [p["label"] for p in data["periods"]][-1] == "12:30 - 1:30 PM"
+    assert [p["break_after"] for p in data["periods"]] == [False, True, False, True, False] and data["period_minutes"] == 60
+    assert next(t["blocked"] for t in data["teachers"] if t["name"] == "REYES") == [[4, 4]]  # Saturday is the fifth school day
+    assert [a["days"] for a in data["assignments"] if a["days"]] == [[4]]
+    assert send(admin, admin.get("/schedule/data.xlsx").data).get_json()["errors"] == []  # and it downloads the same
+    assert admin.get("/api/schedule").get_json()["week"] == data["week"]
+    friday = rows(limits=[], rules=[{"target": "12-B", "subject": "PEH", "days": "Fri", "mode": "Must"}])
+    assert [p["sheet"] for p in send(admin, schedule_xlsx_bytes(friday, week)).get_json()["errors"]] == ["5. Section rules"]
+
+
+def test_wrong_class_hours_and_other_files_are_refused(admin):
     book = load_workbook(io.BytesIO(schedule_xlsx_bytes(rows())))
-    book["3. Class hours"]["D5"] = "7:00 AM"
+    book["3. Class hours"]["D5"] = "7:00 AM"  # after its end, 6:50
     book.create_sheet("NOTES")["A1"] = "PE only on Friday"
     output = io.BytesIO()
     book.save(output)
     answer = send(admin, output.getvalue(), dry_run=True).get_json()
-    assert [(p["sheet"], p["row"]) for p in answer["errors"]] == [("3. Class hours", 5)]
+    assert [(p["sheet"], p["row"]) for p in answer["errors"]] == [("3. Class hours", None)]
     assert [p["sheet"] for p in answer["warnings"]] == ["NOTES"]  # said, not skipped quietly
 
     del book["2. Sections"]

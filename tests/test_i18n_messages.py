@@ -9,6 +9,7 @@ from myguro.i18n.tl import TAGLISH
 # Messages that are not a literal at the raise site: each is covered by its own entry (see tl_messages.py) or is
 # built from messages that are. The test lists them so a new one has to be added here on purpose.
 KNOWN_DYNAMIC = {
+    ("myguro/domain/schedule_import.py", "error.message"),  # from make_week(), literal there
     ("myguro/domain/accounts.py", "NAME_FORMAT_HELP"),  # a constant: "Write the name as Last name, First name ..."
     ("myguro/errors.py", "say(error.message)"), ("myguro/errors.py", "say(api_message)"),  # already translated
     ("myguro/imports.py", "header_message"), ("myguro/imports.py", "empty_message"),

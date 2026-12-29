@@ -35,7 +35,7 @@
     <ul id="part-notes" class="collapse show mb-0 ps-3">
       <li>{{ _("This is new and still being tested. Look over the timetable before you publish it.") }}</li>
       <li>{{ _("Building again makes a different timetable and replaces the current one, including your swaps.") }}</li>
-      <li>{{ _("There are six periods a day, 6:00 to 11:15. Afternoon periods are not available yet.") }}</li>
+      <li>{{ _("Every section has the same days and class hours. Change them in 5. Days and class hours.") }}</li>
       <li>{{ _("Teachers see only their own schedule, and only after you publish. Link each teacher to their account for that.") }}</li>
       <li>{{ _("Tell us what is wrong or missing, such as a rule you need.") }}</li>
     </ul>
@@ -104,11 +104,29 @@
     </form>
   </div>
 
-  <!-- 5. The built timetable -->
+  <!-- 5. The school days and class hours (schedule-week.js) -->
   <div class="card mb-3">
     <div class="card-header d-flex">
       <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
-              data-bs-target="#part-timetable" aria-expanded="true" aria-controls="part-timetable"> {{ _("5. Timetable") }}</button>
+              data-bs-target="#week-form" aria-expanded="true" aria-controls="week-form"> {{ _("5. Days and class hours") }}</button>
+    </div>
+    <form id="week-form" class="collapse show card-body" novalidate>
+      <div class="mb-2" id="week-days-label">{{ _("School days") }}</div>
+      <div id="week-days" class="mb-3" role="group" aria-labelledby="week-days-label"></div>
+      <div class="mb-2">{{ _("Class hours") }}</div>
+      <div id="week-periods"></div>
+      <button id="week-add" type="button" class="btn btn-sm btn-outline-success bi bi-plus-lg"> {{ _("Add period") }}</button>
+      <div class="form-text">{{ _("The time left between two periods is a break. Periods are put in order of time when you save.") }}</div>
+      <div id="week-error" class="alert alert-danger py-2 mt-3 mb-0 d-none" role="alert"></div>
+      <button id="week-save" type="submit" class="btn btn-outline-success mt-3 bi bi-check-lg"> {{ _("Save days and hours") }}</button>
+    </form>
+  </div>
+
+  <!-- 6. The built timetable -->
+  <div class="card mb-3">
+    <div class="card-header d-flex">
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#part-timetable" aria-expanded="true" aria-controls="part-timetable"> {{ _("6. Timetable") }}</button>
     </div>
     <div id="part-timetable" class="collapse show card-body">
       <label for="view-select" class="form-label">{{ _("Show") }}</label>
@@ -256,6 +274,7 @@
 <script src="{{ url_for('static', filename='js/schedule-parts.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-grid.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
+<script src="{{ url_for('static', filename='js/schedule-week.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-import.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-word.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-trade.js') }}"></script>
