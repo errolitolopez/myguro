@@ -60,6 +60,7 @@ TRANSLATED_FILES = [
     # Admin: settings, schedule, log, feedback totals
     "myguro/templates/settings.html", "myguro/templates/system_settings.html", "myguro/static/js/settings.js", "myguro/static/js/terms-settings.js", "myguro/static/js/teacher-settings.js", "myguro/templates/maintenance.html", "myguro/templates/schedule.html",
     "myguro/static/js/schedule.js", "myguro/static/js/schedule-import.js", "myguro/templates/_schedule_import_modal.html",
+    "myguro/static/js/schedule-parts.js",
     "myguro/static/js/schedule-trade.js", "myguro/templates/_schedule_trade_modal.html",
     "myguro/static/js/schedule-word.js", "myguro/templates/_schedule_word_modal.html",
     "myguro/templates/log.html", "myguro/static/js/log.js",

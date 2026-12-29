@@ -21,10 +21,18 @@
     </div>
   </div>
 
+  <!-- Every part below opens and closes from its title; the browser remembers which are closed (schedule-parts.js) -->
+  <div class="text-end mb-2">
+    <button id="parts-all" type="button" class="btn btn-sm btn-outline-secondary bi bi-arrows-collapse"> {{ _("Close all") }}</button>
+  </div>
+
   <!-- What to expect while the schedule generator is still being tested -->
   <div class="alert alert-warning small" role="note">
-    <div class="fw-semibold bi bi-flask"> {{ _("Beta notes") }}</div>
-    <ul class="mb-0 ps-3">
+    <div class="d-flex">
+      <button type="button" class="part-toggle btn btn-sm text-reset p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#part-notes" aria-expanded="true" aria-controls="part-notes"> {{ _("Beta notes") }}</button>
+    </div>
+    <ul id="part-notes" class="collapse show mb-0 ps-3">
       <li>{{ _("This is new and still being tested. Look over the timetable before you publish it.") }}</li>
       <li>{{ _("Building again makes a different timetable and replaces the current one, including your swaps.") }}</li>
       <li>{{ _("There are six periods a day, 6:00 to 11:15. Afternoon periods are not available yet.") }}</li>
@@ -39,25 +47,30 @@
   <!-- 1. Sections -->
   <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <span class="fw-semibold">{{ _("1. Sections") }}</span>
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#section-list" aria-expanded="true" aria-controls="section-list"> {{ _("1. Sections") }}</button>
       <button id="add-section-button" type="button" class="btn btn-sm btn-outline-success bi bi-plus-lg">{{ _("Add section") }}</button>
     </div>
-    <div id="section-list" class="list-group list-group-flush"></div>
+    <div id="section-list" class="collapse show list-group list-group-flush"></div>
   </div>
 
   <!-- 2. Teachers -->
   <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <span class="fw-semibold">{{ _("2. Teachers") }}</span>
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#teacher-list" aria-expanded="true" aria-controls="teacher-list"> {{ _("2. Teachers") }}</button>
       <button id="add-teacher-button" type="button" class="btn btn-sm btn-outline-success bi bi-plus-lg">{{ _("Add teacher") }}</button>
     </div>
-    <div id="teacher-list" class="list-group list-group-flush"></div>
+    <div id="teacher-list" class="collapse show list-group list-group-flush"></div>
   </div>
 
   <!-- 3. Subjects of a section: who teaches it and how many periods a week -->
   <div class="card mb-3">
-    <div class="card-header fw-semibold">{{ _("3. Subjects of a section") }}</div>
-    <div class="card-body">
+    <div class="card-header d-flex">
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#part-subjects" aria-expanded="true" aria-controls="part-subjects"> {{ _("3. Subjects of a section") }}</button>
+    </div>
+    <div id="part-subjects" class="collapse show card-body">
       <label for="assignment-section" class="form-label">{{ _("Section") }}</label>
       <select id="assignment-section" class="form-select mb-3"></select>
       <div id="assignment-list"></div>
@@ -66,8 +79,11 @@
 
   <!-- 4. Rules -->
   <div class="card mb-3">
-    <div class="card-header fw-semibold">{{ _("4. Rules") }}</div>
-    <form id="rules-form" class="card-body" novalidate>
+    <div class="card-header d-flex">
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#rules-form" aria-expanded="true" aria-controls="rules-form"> {{ _("4. Rules") }}</button>
+    </div>
+    <form id="rules-form" class="collapse show card-body" novalidate>
       <div class="form-check form-switch mb-3">
         <input id="rule-no-gaps" type="checkbox" role="switch" class="form-check-input" aria-describedby="rule-no-gaps-help">
         <label for="rule-no-gaps" class="form-check-label">{{ _("No gaps for students (strict)") }}</label>
@@ -90,8 +106,11 @@
 
   <!-- 5. The built timetable -->
   <div class="card mb-3">
-    <div class="card-header fw-semibold">{{ _("5. Timetable") }}</div>
-    <div class="card-body">
+    <div class="card-header d-flex">
+      <button type="button" class="part-toggle btn p-0 border-0 fw-semibold text-start flex-grow-1 bi bi-chevron-down" data-bs-toggle="collapse"
+              data-bs-target="#part-timetable" aria-expanded="true" aria-controls="part-timetable"> {{ _("5. Timetable") }}</button>
+    </div>
+    <div id="part-timetable" class="collapse show card-body">
       <label for="view-select" class="form-label">{{ _("Show") }}</label>
       <div class="d-flex gap-2 mb-2">
         <select id="view-select" class="form-select"></select>
@@ -208,6 +227,7 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+<script src="{{ url_for('static', filename='js/schedule-parts.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-grid.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='js/schedule-import.js') }}"></script>

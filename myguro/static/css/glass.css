@@ -1507,3 +1507,15 @@ html[data-style="neu"] .question-card { box-shadow: var(--neu-raised-sm); }
 /* The leaderboard on a projector: big numbers that read from the back of the room. */
 .game-points { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .game-podium-1 { --bs-card-border-color: var(--game-3); border-width: 2px; }
+
+/* A card part that opens and closes from its title (Schedule page). The arrow points right when it is closed, and the
+   title is then the whole card, so it takes the card's corners and drops its line. */
+.part-toggle::before { transition: transform 0.2s; }
+.part-toggle.collapsed::before { transform: rotate(-90deg); }
+.card:has(> .collapse:not(.show)) > .card-header {
+  border-bottom: 0;
+  border-radius: var(--bs-card-inner-border-radius);
+}
+@media (prefers-reduced-motion: reduce) {
+  .part-toggle::before { transition: none; }
+}
