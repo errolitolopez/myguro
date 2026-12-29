@@ -180,11 +180,11 @@ function teacherSubjects(teacher) {
   });
   const nameOf = (id) => (data.sections.find((section) => section.id === id) || {}).name || "";
   return [...subjects].map(([subject, items]) => {
-    const line = el("div", "small");
+    const line = el("div", "small text-body-secondary mt-1");
     const total = items.reduce((sum, a) => sum + a.per_week, 0);
-    line.append(el("span", "fw-semibold", `${subject}: `),
+    line.append(el("span", "text-body", `${subject}: `),
       items.map((a) => `${nameOf(a.section_id)} (${a.per_week})`).sort().join(", "),
-      el("span", "text-body-secondary", ` · ${t("{periods} periods, {hours} a week", { periods: total, hours: hoursText(total) })}`));
+      ` · ${t("{periods} periods, {hours} a week", { periods: total, hours: hoursText(total) })}`);
     return line;
   });
 }
@@ -195,11 +195,12 @@ function renderTeachers() {
     return;
   }
   byId("teacher-list").replaceChildren(...data.teachers.map((teacher) => {
-    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2");
+    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2 py-3");
     row.type = "button";
     const account = data.accounts.find((item) => item.id === teacher.user_id);
     const left = el("div");
-    left.append(el("div", "fw-semibold", teacher.name),
+    // The name is the only big, bold and colored text of the row, so the eye finds it first
+    left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", teacher.name),
       el("div", "small text-body-secondary", [account ? t("Account {username}", { username: account.username }) : t("No account linked"),
         teacher.blocked.length ? `${plural(teacher.blocked.length, "period")} unavailable` : ""].filter(Boolean).join(" · ")));
     const load = data.assignments.filter((a) => a.teacher_id === teacher.id).reduce((sum, a) => sum + a.per_week, 0);
