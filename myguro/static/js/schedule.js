@@ -166,6 +166,29 @@ byId("section-delete").addEventListener("click", () => {
 
 // --- teachers ----------------------------------------------------------------------------
 
+// hoursText(5) -> "4 h 10 min": how long that many periods take
+function hoursText(periods) {
+  const minutes = periods * data.period_minutes;
+  return t("{hours} h {minutes} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+}
+
+// One line for each subject the teacher has: "PEH: 12-HOPE (2), 12-CHARITY (5) · 7 periods, 5 h 50 min a week"
+function teacherSubjects(teacher) {
+  const subjects = new Map(); // subject -> its assignments, one per section
+  data.assignments.filter((a) => a.teacher_id === teacher.id).forEach((a) => {
+    subjects.set(a.subject, [...(subjects.get(a.subject) || []), a]);
+  });
+  const nameOf = (id) => (data.sections.find((section) => section.id === id) || {}).name || "";
+  return [...subjects].map(([subject, items]) => {
+    const line = el("div", "small");
+    const total = items.reduce((sum, a) => sum + a.per_week, 0);
+    line.append(el("span", "fw-semibold", `${subject}: `),
+      items.map((a) => `${nameOf(a.section_id)} (${a.per_week})`).sort().join(", "),
+      el("span", "text-body-secondary", ` · ${t("{periods} periods, {hours} a week", { periods: total, hours: hoursText(total) })}`));
+    return line;
+  });
+}
+
 function renderTeachers() {
   if (!data.teachers.length) {
     byId("teacher-list").replaceChildren(emptyRow(t("No teachers yet. Tap Add teacher.")));
@@ -180,7 +203,14 @@ function renderTeachers() {
       el("div", "small text-body-secondary", [account ? t("Account {username}", { username: account.username }) : t("No account linked"),
         teacher.blocked.length ? `${plural(teacher.blocked.length, "period")} unavailable` : ""].filter(Boolean).join(" · ")));
     const load = data.assignments.filter((a) => a.teacher_id === teacher.id).reduce((sum, a) => sum + a.per_week, 0);
-    row.append(left, el("span", "badge text-bg-secondary", `${load} periods`));
+    left.append(...teacherSubjects(teacher));
+    // The most they can teach: every period of the week without the ones they can not
+    const room = SLOTS_A_WEEK() - teacher.blocked.length;
+    const right = el("div", "text-end flex-shrink-0");
+    right.append(el("span", `badge ${load > room ? "text-bg-danger" : "text-bg-secondary"}`, t("{load} / {room} periods", { load, room })),
+      el("div", "small text-body-secondary", hoursText(load)));
+    if (load > room) right.append(el("div", "small text-danger", t("Too many")));
+    row.append(left, right);
     row.addEventListener("click", () => openTeacherForm(teacher));
     return row;
   }));

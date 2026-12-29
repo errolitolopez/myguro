@@ -108,6 +108,7 @@ class ScheduleService(Service):
             "rules": self.rules(),
             "periods": [{"label": period_label(i), "break_after": i == BREAK_AFTER} for i in range(len(PERIOD_TIMES))],
             "days": list(DAY_NAMES),
+            "period_minutes": PERIOD_MINUTES,
             "built": bool(slots),
             "published": self.settings.get(PUBLISHED_KEY) == "1",
             "problems": [self.describe(problem, names) for problem in problems],
