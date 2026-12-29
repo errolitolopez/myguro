@@ -103,7 +103,122 @@ function emptyRow(text) {
   return el("div", "list-group-item text-body-secondary", text);
 }
 
+// --- subjects, in the lists and in the windows of a section and a teacher -----------------------
+
+// hoursText(5) -> "4 h 10 min": how long that many periods take
+function hoursText(periods) {
+  const minutes = periods * data.period_minutes;
+  return t("{hours} h {minutes} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+}
+
+// The right side of a section's or teacher's row: "24 / 30 periods" and the hours, red when it is too many
+function loadBadge(load, room) {
+  const right = el("div", "text-end flex-shrink-0");
+  right.append(el("span", `badge ${load > room ? "text-bg-danger" : "text-bg-secondary"}`, t("{load} / {room} periods", { load, room })),
+    el("div", "small text-body-secondary", hoursText(load)));
+  right.append(el("div", "small text-body-secondary bi bi-pencil", ` ${t("Edit")}`));
+  if (load > room) right.append(el("div", "small text-danger", t("Too many")));
+  return right;
+}
+
+// The subject rows of a window, "section" or "teacher". In a section's window a row chooses the teacher, in a teacher's
+// window the section. They are saved together with the section or teacher.
+const LOAD_CHOICES = {
+  section: { field: "teacher_id", name: () => t("Teacher"), items: () => data.teachers, room: () => SLOTS_A_WEEK() },
+  teacher: { field: "section_id", name: () => t("Section"), items: () => data.sections,
+    room: () => SLOTS_A_WEEK() - byId("blocked-table").querySelectorAll("input:checked").length },
+};
+
+function loadRow(kind, assignment) {
+  const choice = LOAD_CHOICES[kind];
+  const row = el("div", "row gx-2 mb-2 align-items-center");
+  const subject = el("input", "form-control form-control-sm");
+  subject.maxLength = 30;
+  subject.setAttribute("aria-label", t("Subject"));
+  subject.setAttribute("list", "load-subjects");
+  subject.dataset.field = "subject";
+  const other = el("select", "form-select form-select-sm");
+  other.setAttribute("aria-label", choice.name());
+  other.append(new Option(choice.name(), ""), ...choice.items().map((item) => new Option(item.name, item.id)));
+  other.dataset.field = "other";
+  const perWeek = el("input", "form-control form-control-sm");
+  perWeek.type = "number";
+  perWeek.min = 1;
+  perWeek.max = SLOTS_A_WEEK();
+  perWeek.setAttribute("aria-label", t("Periods a week"));
+  perWeek.dataset.field = "week";
+  if (assignment) {
+    subject.value = assignment.subject;
+    subject.title = assignment.subject; // a long name can be cut off
+    other.value = String(assignment[choice.field]);
+    perWeek.value = assignment.per_week;
+    // A section and its subject are what a saved row is found by: remove it and add another to change those
+    subject.disabled = true;
+    other.disabled = kind === "teacher";
+  }
+  const remove = el("button", "btn btn-sm btn-outline-danger bi bi-trash");
+  remove.type = "button";
+  remove.setAttribute("aria-label", assignment ? t("Remove {subject}", { subject: assignment.subject }) : t("Delete"));
+  remove.addEventListener("click", () => {
+    row.remove();
+    showLoadTotal(kind);
+  });
+  [[subject, "col-5"], [other, "col"], [perWeek, "col-2"], [remove, "col-auto"]].forEach(([field, width]) => {
+    const cell = el("div", width);
+    cell.append(field);
+    row.append(cell);
+  });
+  return row;
+}
+
+// The rows as the server takes them; a row left empty is skipped
+function readLoads(kind) {
+  return [...byId(`${kind}-load-list`).children].map((row) => {
+    const field = (name) => row.querySelector(`[data-field="${name}"]`).value.trim();
+    return { subject: field("subject").toUpperCase(), [LOAD_CHOICES[kind].field]: Number(field("other")) || null,
+      per_week: Number(field("week")) || null };
+  }).filter((load) => load.subject || load[LOAD_CHOICES[kind].field] || load.per_week);
+}
+
+// "24 / 30 periods · 20 h 0 min" while typing, red when it is too many
+function showLoadTotal(kind) {
+  const load = readLoads(kind).reduce((sum, item) => sum + (item.per_week || 0), 0);
+  const room = LOAD_CHOICES[kind].room();
+  const total = byId(`${kind}-load-total`);
+  total.className = `small ${load > room ? "text-danger fw-semibold" : "text-body-secondary"}`;
+  total.textContent = [t("{load} / {room} periods", { load, room }), hoursText(load), load > room ? t("Too many") : ""].filter(Boolean).join(" · ");
+}
+
+// Fills the subject rows of a window with these assignments, and closes its "More options"
+function openLoads(kind, assignments) {
+  const sorted = [...assignments].sort((a, b) => a.subject.localeCompare(b.subject));
+  byId(`${kind}-load-list`).replaceChildren(...sorted.map((assignment) => loadRow(kind, assignment)));
+  byId("load-subjects").replaceChildren(...[...new Set(data.assignments.map((a) => a.subject))].sort().map((name) => new Option(name)));
+  bootstrap.Collapse.getOrCreateInstance(byId(`${kind}-more`), { toggle: false }).hide();
+  showLoadTotal(kind);
+}
+
+Object.keys(LOAD_CHOICES).forEach((kind) => {
+  byId(`${kind}-load-add`).addEventListener("click", () => {
+    const row = loadRow(kind, null);
+    byId(`${kind}-load-list`).append(row);
+    row.querySelector("input").focus();
+  });
+  byId(`${kind}-load-list`).addEventListener("input", () => showLoadTotal(kind));
+});
+byId("blocked-table").addEventListener("change", () => showLoadTotal("teacher"));
+
 // --- sections ----------------------------------------------------------------------------
+
+// One line for each subject of the section: "PEH: ERILIS · 2 periods, 1 h 40 min a week"
+function sectionSubjects(section) {
+  return data.assignments.filter((a) => a.section_id === section.id).map((a) => {
+    const line = el("div", "small text-body-secondary mt-1");
+    line.append(el("span", "text-body", `${a.subject}: `), teacherName(a.teacher_id),
+      ` · ${t("{periods} periods, {hours} a week", { periods: a.per_week, hours: hoursText(a.per_week) })}`);
+    return line;
+  });
+}
 
 function renderSections() {
   if (!data.sections.length) {
@@ -111,16 +226,14 @@ function renderSections() {
     return;
   }
   byId("section-list").replaceChildren(...data.sections.map((section) => {
-    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2");
+    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2 py-3");
     row.type = "button";
     const left = el("div");
-    left.append(el("div", "fw-semibold", section.name),
+    left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", section.name),
       el("div", "small text-body-secondary", [section.grade && t("Grade {grade}", { grade: section.grade }), section.strand, section.room && t("Room {room}", { room: section.room }),
         section.adviser].filter(Boolean).join(" · ")));
-    const total = periodsOf(section.id);
-    const badge = el("span", `badge ${total > SLOTS_A_WEEK() ? "text-bg-danger" : "text-bg-secondary"}`,
-      `${total} / ${SLOTS_A_WEEK()} periods`);
-    row.append(left, badge);
+    left.append(...sectionSubjects(section));
+    row.append(left, loadBadge(periodsOf(section.id), SLOTS_A_WEEK()));
     row.addEventListener("click", () => openSectionForm(section));
     return row;
   }));
@@ -135,6 +248,7 @@ function openSectionForm(section) {
   byId("section-grade").value = section ? section.grade : "";
   byId("section-room").value = section ? section.room : "";
   byId("section-adviser").value = section ? section.adviser : "";
+  openLoads("section", section ? data.assignments.filter((a) => a.section_id === section.id) : []);
   byId("section-delete").classList.toggle("d-none", !section);
   hideError("section-form-error");
   sectionModal().show();
@@ -147,11 +261,12 @@ byId("section-form").addEventListener("submit", (event) => {
   event.preventDefault();
   run(byId("section-save"), async () => {
     const body = { name: byId("section-name").value, grade: byId("section-grade").value,
-      room: byId("section-room").value, adviser: byId("section-adviser").value };
+      room: byId("section-room").value, adviser: byId("section-adviser").value, loads: readLoads("section") };
     const url = editingSection ? `/api/schedule/sections/${editingSection.id}` : "/api/schedule/sections";
     if (!await send(url, editingSection ? "PUT" : "POST", body, "section-form-error")) return;
     sectionModal().hide();
     await load();
+    if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
   });
 });
 
@@ -165,12 +280,6 @@ byId("section-delete").addEventListener("click", () => {
 });
 
 // --- teachers ----------------------------------------------------------------------------
-
-// hoursText(5) -> "4 h 10 min": how long that many periods take
-function hoursText(periods) {
-  const minutes = periods * data.period_minutes;
-  return t("{hours} h {minutes} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
-}
 
 // One line for each subject the teacher has: "PEH: 12-HOPE (2), 12-CHARITY (5) · 7 periods, 5 h 50 min a week"
 function teacherSubjects(teacher) {
@@ -207,87 +316,11 @@ function renderTeachers() {
     left.append(...teacherSubjects(teacher));
     // The most they can teach: every period of the week without the ones they can not
     const room = SLOTS_A_WEEK() - teacher.blocked.length;
-    const right = el("div", "text-end flex-shrink-0");
-    right.append(el("span", `badge ${load > room ? "text-bg-danger" : "text-bg-secondary"}`, t("{load} / {room} periods", { load, room })),
-      el("div", "small text-body-secondary", hoursText(load)));
-    right.append(el("div", "small text-body-secondary bi bi-pencil", ` ${t("Edit")}`));
-    if (load > room) right.append(el("div", "small text-danger", t("Too many")));
-    row.append(left, right);
+    row.append(left, loadBadge(load, room));
     row.addEventListener("click", () => openTeacherForm(teacher));
     return row;
   }));
 }
-
-// --- the subjects in the teacher's form: one row per section, saved together with the teacher
-
-// loadRow({section_id: 3, subject: "PEH", per_week: 2}) -> a row; a saved one keeps its subject and section (remove it
-// and add another to change those)
-function loadRow(assignment) {
-  const row = el("div", "row g-2 mb-2 align-items-center");
-  const subject = el("input", "form-control form-control-sm");
-  subject.maxLength = 30;
-  subject.placeholder = t("Subject");
-  subject.setAttribute("aria-label", t("Subject"));
-  subject.setAttribute("list", "load-subjects");
-  subject.dataset.field = "subject";
-  const section = el("select", "form-select form-select-sm");
-  section.setAttribute("aria-label", t("Section"));
-  section.append(new Option(t("Section"), ""), ...data.sections.map((item) => new Option(item.name, item.id)));
-  section.dataset.field = "section";
-  const perWeek = el("input", "form-control form-control-sm");
-  perWeek.type = "number";
-  perWeek.min = 1;
-  perWeek.max = SLOTS_A_WEEK();
-  perWeek.placeholder = t("A week");
-  perWeek.setAttribute("aria-label", t("Periods a week"));
-  perWeek.dataset.field = "week";
-  if (assignment) {
-    subject.value = assignment.subject;
-    section.value = String(assignment.section_id);
-    perWeek.value = assignment.per_week;
-    subject.disabled = true;
-    section.disabled = true;
-  }
-  const remove = el("button", "btn btn-sm btn-outline-danger bi bi-trash");
-  remove.type = "button";
-  remove.setAttribute("aria-label", assignment ? t("Remove {subject}", { subject: assignment.subject }) : t("Delete"));
-  remove.addEventListener("click", () => {
-    row.remove();
-    showLoadTotal();
-  });
-  [[subject, "col-12 col-sm-5"], [section, "col-6 col-sm-4"], [perWeek, "col-4 col-sm-2"], [remove, "col-2 col-sm-1"]]
-    .forEach(([field, width]) => {
-      const cell = el("div", width);
-      cell.append(field);
-      row.append(cell);
-    });
-  return row;
-}
-
-// The rows as the server takes them; a row left empty is skipped
-function readLoads() {
-  return [...byId("load-list").children].map((row) => {
-    const field = (name) => row.querySelector(`[data-field="${name}"]`).value.trim();
-    return { subject: field("subject").toUpperCase(), section_id: Number(field("section")) || null, per_week: Number(field("week")) || null };
-  }).filter((load) => load.subject || load.section_id || load.per_week);
-}
-
-// "24 / 30 periods · 20 h 0 min" while typing, red when it is more than the ticked boxes leave open
-function showLoadTotal() {
-  const load = readLoads().reduce((sum, item) => sum + (item.per_week || 0), 0);
-  const room = SLOTS_A_WEEK() - byId("blocked-table").querySelectorAll("input:checked").length;
-  const total = byId("load-total");
-  total.className = `small ${load > room ? "text-danger fw-semibold" : "text-body-secondary"}`;
-  total.textContent = [t("{load} / {room} periods", { load, room }), hoursText(load), load > room ? t("Too many") : ""].filter(Boolean).join(" · ");
-}
-
-byId("load-add").addEventListener("click", () => {
-  const row = loadRow(null);
-  byId("load-list").append(row);
-  row.querySelector("input").focus();
-});
-byId("load-list").addEventListener("input", showLoadTotal);
-byId("blocked-table").addEventListener("change", showLoadTotal);
 
 const teacherModal = () => bootstrap.Modal.getOrCreateInstance(byId("teacher-modal"));
 
@@ -327,11 +360,7 @@ function openTeacherForm(teacher) {
   });
   byId("blocked-table").replaceChildren(head, ...rows);
 
-  const mine = teacher ? data.assignments.filter((a) => a.teacher_id === teacher.id) : [];
-  mine.sort((a, b) => a.subject.localeCompare(b.subject));
-  byId("load-list").replaceChildren(...mine.map(loadRow));
-  byId("load-subjects").replaceChildren(...[...new Set(data.assignments.map((a) => a.subject))].sort().map((name) => new Option(name)));
-  showLoadTotal();
+  openLoads("teacher", teacher ? data.assignments.filter((a) => a.teacher_id === teacher.id) : []);
 
   byId("teacher-delete").classList.toggle("d-none", !teacher);
   hideError("teacher-form-error");
@@ -344,7 +373,7 @@ byId("teacher-modal").addEventListener("shown.bs.modal", () => byId("teacher-nam
 byId("teacher-form").addEventListener("submit", (event) => {
   event.preventDefault();
   // A subject that another teacher has now moves to this one, but only after a yes
-  const loads = readLoads();
+  const loads = readLoads("teacher");
   const taken = loads.map((load) => data.assignments.find((a) => a.section_id === load.section_id && a.subject === load.subject
     && (!editingTeacher || a.teacher_id !== editingTeacher.id))).filter(Boolean);
   if (taken.length) {

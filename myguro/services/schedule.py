@@ -133,6 +133,7 @@ class ScheduleService(Service):
         if self.schedule.section_by_name(fields[0]):
             raise ValidationError("There is already a section with this name.")
         section_id = self.schedule.add_section(*fields)
+        self.set_loads(data, section_id=section_id)
         self.log("schedule.section_added", "settings", f"Added the schedule section {fields[0]}.",
                  ("schedule_section", section_id, fields[0]))
         self.commit()
@@ -145,6 +146,7 @@ class ScheduleService(Service):
         if same and same["id"] != section_id:
             raise ValidationError("There is already a section with this name.")
         self.schedule.update_section(section_id, *fields)
+        self.set_loads(data, section_id=section_id)
         self.log("schedule.section_changed", "settings", f"Changed the schedule section {fields[0]}.",
                  ("schedule_section", section_id, fields[0]))
         self.commit()
@@ -182,7 +184,7 @@ class ScheduleService(Service):
         self.check_account(user_id)
         teacher_id = self.schedule.add_teacher(name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
-        self.set_loads(teacher_id, data)
+        self.set_loads(data, teacher_id=teacher_id)
         # The name is a person's name, so the log only says that a teacher was added
         self.log("schedule.teacher_added", "settings", "Added a schedule teacher.", ("schedule_teacher", teacher_id, ""))
         self.commit()
@@ -194,37 +196,39 @@ class ScheduleService(Service):
         self.check_account(user_id, teacher_id)
         self.schedule.update_teacher(teacher_id, name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
-        self.set_loads(teacher_id, data)
+        self.set_loads(data, teacher_id=teacher_id)
         self.log("schedule.teacher_changed", "settings", "Changed a schedule teacher.", ("schedule_teacher", teacher_id, ""))
         self.commit()
 
-    def set_loads(self, teacher_id, data):
-        """Make the teacher's subjects exactly data["loads"], a list of {section_id, subject, per_week}; no "loads" =
-        leave them. One that another teacher has is refused, unless its "take" is true: then it moves to this teacher.
-        The caller commits, so the teacher and all the subjects are saved together or not at all."""
+    def set_loads(self, data, teacher_id=None, section_id=None):
+        """Make the subjects of a teacher or of a section exactly data["loads"], a list of {section_id, subject,
+        teacher_id, per_week} (the id given here is filled in); no "loads" = leave them.
+        For a teacher, a subject that another teacher has is refused, unless its "take" is true: then it moves.
+        The caller commits, so the teacher or section and all the subjects are saved together or not at all."""
         if "loads" not in data:
             return
         loads = data["loads"]
         if not isinstance(loads, list) or not all(isinstance(item, dict) for item in loads):
             raise ValidationError("Choose the subjects again.")
+        owner = {"section_id": section_id} if teacher_id is None else {"teacher_id": teacher_id}
         wanted = {}
         for item in loads:
-            section_id, subject, _, per_week, _ = clean_assignment({**item, "teacher_id": teacher_id, "per_day": None})
-            section = self.require_section(section_id)
-            if (section_id, subject) in wanted:
-                raise ValidationError(f"{section['name']} has {subject} twice in the list.")
-            before = self.schedule.assignment_of(section_id, subject)
-            if before and before["teacher_id"] != teacher_id and item.get("take") is not True:
-                raise ValidationError(f"{section['name']} already has {subject} with another teacher.")
-            wanted[(section_id, subject)] = per_week
+            section, subject, teacher, per_week, _ = clean_assignment({**item, **owner, "per_day": None})
+            name = self.require_section(section)["name"]
+            if (section, subject) in wanted:
+                raise ValidationError(f"{name} has {subject} twice in the list.")
+            before = self.schedule.assignment_of(section, subject)
+            if teacher_id is not None and before and before["teacher_id"] != teacher_id and item.get("take") is not True:
+                raise ValidationError(f"{name} already has {subject} with another teacher.")
+            wanted[(section, subject)] = (teacher, per_week)
         for row in self.schedule.assignments():
-            if row["teacher_id"] == teacher_id and (row["section_id"], row["subject"]) not in wanted:
+            mine = row["section_id"] == section_id if teacher_id is None else row["teacher_id"] == teacher_id
+            if mine and (row["section_id"], row["subject"]) not in wanted:
                 self.remove_assignment(row)
-        for (section_id, subject), per_week in wanted.items():
-            before = self.schedule.assignment_of(section_id, subject)
-            if not before or (before["teacher_id"], before["per_week"]) != (teacher_id, per_week):
-                self.save_assignment({"section_id": section_id, "subject": subject, "teacher_id": teacher_id,
-                                      "per_week": per_week})
+        for (section, subject), (teacher, per_week) in wanted.items():
+            before = self.schedule.assignment_of(section, subject)
+            if not before or (before["teacher_id"], before["per_week"]) != (teacher, per_week):
+                self.save_assignment({"section_id": section, "subject": subject, "teacher_id": teacher, "per_week": per_week})
 
     def delete_teacher(self, teacher_id):
         self.require_teacher(teacher_id)

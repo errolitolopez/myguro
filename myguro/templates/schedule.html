@@ -131,9 +131,12 @@
   </div>
 </main>
 
+<!-- The subject names already used, offered while typing in both windows -->
+<datalist id="load-subjects"></datalist>
+
 <!-- Section form -->
 <div class="modal fade" id="section-modal" tabindex="-1" aria-labelledby="section-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <form id="section-form" class="modal-content" novalidate>
       <div class="modal-header">
         <h2 class="modal-title fs-5" id="section-modal-title">{{ _("Add section") }}</h2>
@@ -144,6 +147,19 @@
           <label for="section-name" class="form-label">{{ _("Section name") }}</label>
           <input id="section-name" class="form-control" maxlength="100" autocomplete="off" placeholder="12-STEM Ingenuity">
         </div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold">{{ _("Subjects") }}</span>
+          <span id="section-load-total" class="small" role="status"></span>
+        </div>
+        <div class="row gx-2 small text-body-secondary mb-1" aria-hidden="true">
+          <div class="col-5">{{ _("Subject") }}</div><div class="col">{{ _("Teacher") }}</div><div class="col-2">{{ _("A week") }}</div>
+          <div class="col-auto invisible"><span class="btn btn-sm bi bi-trash"></span></div>
+        </div>
+        <div id="section-load-list"></div>
+        <button id="section-load-add" type="button" class="btn btn-sm btn-outline-success bi bi-plus-lg"> {{ _("Add subject") }}</button>
+        <button type="button" class="part-toggle collapsed btn btn-sm p-0 border-0 d-block mt-3 text-body-secondary bi bi-chevron-down" data-bs-toggle="collapse"
+                data-bs-target="#section-more" aria-expanded="false" aria-controls="section-more"> {{ _("More options") }}</button>
+        <div id="section-more" class="collapse pt-2">
         <div class="row g-2 mb-3">
           <div class="col-6">
             <label for="section-grade" class="form-label">{{ _("Grade") }}</label>
@@ -158,9 +174,10 @@
           <label for="section-adviser" class="form-label">{{ _("Adviser") }} <span class="text-body-secondary">{{ _("(optional)") }}</span></label>
           <input id="section-adviser" class="form-control" maxlength="100" autocomplete="off">
         </div>
-        <div id="section-form-error" class="alert alert-danger py-2 mb-0 d-none" role="alert"></div>
+        </div>
       </div>
       <div class="modal-footer">
+        <div id="section-form-error" class="alert alert-danger py-2 mb-0 w-100 d-none" role="alert"></div>
         <button id="section-delete" type="button" class="btn btn-outline-danger me-auto bi bi-trash d-none">{{ _("Delete") }}</button>
         <button type="button" class="btn btn-outline-secondary bi bi-x-lg" data-bs-dismiss="modal">{{ _("Cancel") }}</button>
         <button id="section-save" type="submit" class="btn btn-success bi bi-check-lg">{{ _("Save") }}</button>
@@ -171,7 +188,7 @@
 
 <!-- Teacher form -->
 <div class="modal fade" id="teacher-modal" tabindex="-1" aria-labelledby="teacher-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <form id="teacher-form" class="modal-content" novalidate>
       <div class="modal-header">
         <h2 class="modal-title fs-5" id="teacher-modal-title">{{ _("Add teacher") }}</h2>
@@ -182,6 +199,19 @@
           <label for="teacher-name" class="form-label">{{ _("Name") }}</label>
           <input id="teacher-name" class="form-control" maxlength="100" autocomplete="off">
         </div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold">{{ _("Subjects") }}</span>
+          <span id="teacher-load-total" class="small" role="status"></span>
+        </div>
+        <div class="row gx-2 small text-body-secondary mb-1" aria-hidden="true">
+          <div class="col-5">{{ _("Subject") }}</div><div class="col">{{ _("Section") }}</div><div class="col-2">{{ _("A week") }}</div>
+          <div class="col-auto invisible"><span class="btn btn-sm bi bi-trash"></span></div>
+        </div>
+        <div id="teacher-load-list"></div>
+        <button id="teacher-load-add" type="button" class="btn btn-sm btn-outline-success bi bi-plus-lg"> {{ _("Add subject") }}</button>
+        <button type="button" class="part-toggle collapsed btn btn-sm p-0 border-0 d-block mt-3 text-body-secondary bi bi-chevron-down" data-bs-toggle="collapse"
+                data-bs-target="#teacher-more" aria-expanded="false" aria-controls="teacher-more"> {{ _("More options") }}</button>
+        <div id="teacher-more" class="collapse pt-2">
         <div class="mb-3">
           <label for="teacher-account" class="form-label">{{ _("MyGuro account") }}</label>
           <select id="teacher-account" class="form-select"></select>
@@ -197,19 +227,12 @@
             <input id="teacher-day" type="number" min="1" max="6" class="form-control" placeholder="{{ _("School rule") }}">
           </div>
         </div>
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="fw-semibold">{{ _("Subjects") }}</span>
-          <span id="load-total" class="small" role="status"></span>
-        </div>
-        <datalist id="load-subjects"></datalist>
-        <div id="load-list"></div>
-        <button id="load-add" type="button" class="btn btn-sm btn-outline-success mb-1 bi bi-plus-lg"> {{ _("Add subject") }}</button>
-        <div class="form-text mb-3">{{ _("The subject, the section, and how many periods a week. Days and periods are set under Subjects of a section.") }}</div>
         <div class="mb-2 fw-semibold">{{ _("Cannot teach") }}</div>
         <div class="table-responsive">
           <table class="table table-sm table-bordered text-center mb-1" id="blocked-table"></table>
         </div>
         <div class="form-text mb-3">{{ _("Tick the periods this teacher is not available.") }}</div>
+        </div>
       </div>
       <div class="modal-footer">
         <div id="teacher-form-error" class="alert alert-danger py-2 mb-0 w-100 d-none" role="alert"></div>

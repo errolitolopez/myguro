@@ -272,3 +272,26 @@ def test_a_teachers_subjects_are_edited_with_the_teacher(admin):
     assert save((one, "SCI", None)).status_code == 400
     # Without a list the subjects stay
     assert admin.put(f"/api/schedule/teachers/{t1}", json={"name": "Teacher One"}).status_code == 200 and has(t1)
+
+
+def test_a_sections_subjects_are_edited_with_the_section(admin):
+    one, _, t1, t2, _ = setup(admin)
+
+    def save(*loads, name="12-A"):
+        loads = [dict(zip(("subject", "teacher_id", "per_week"), item)) for item in loads]
+        return admin.put(f"/api/schedule/sections/{one}", json={"name": name, "loads": loads})
+
+    def has():
+        return {a["subject"]: (a["teacher_id"], a["per_week"]) for a in admin.get("/api/schedule").get_json()["assignments"]
+                if a["section_id"] == one}
+
+    total = len(admin.get("/api/schedule").get_json()["assignments"])
+    # MATH goes to Teacher Two, SCI has fewer periods, ENG goes, ART is new; the other section keeps its subjects
+    assert save(("MATH", t2, 5), ("SCI", t2, 3), ("art", t1, 2)).status_code == 200
+    assert has() == {"MATH": (t2, 5), "SCI": (t2, 3), "ART": (t1, 2)}
+    assert len(admin.get("/api/schedule").get_json()["assignments"]) == total
+    for bad in (("PE", None, 2), ("PE", 9999, 2), ("PE", t1, 31)):
+        assert save(bad, name="Changed").status_code in (400, 404), bad
+    assert len(has()) == 3 and "Changed" not in admin.get("/api/schedule").get_data(as_text=True)
+    new = add(admin, "sections", name="12-C", loads=[{"subject": "PE", "teacher_id": t1, "per_week": 2}])
+    assert any(a["section_id"] == new for a in admin.get("/api/schedule").get_json()["assignments"])

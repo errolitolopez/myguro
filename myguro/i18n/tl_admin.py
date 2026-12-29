@@ -378,13 +378,12 @@ ADMIN = {
     "Too many": "Sobra",
     "Add subject":
         "Magdagdag ng subject",
-    "The subject, the section, and how many periods a week. Days and periods are set under Subjects of a section.":
-        "Ang subject, ang section, at ilang period sa isang linggo. Ang mga araw at period ay itinatakda sa Subjects of a section.",
     "Another teacher has these now: {list}. Move them to this teacher?":
         "Nasa ibang teacher ang mga ito ngayon: {list}. Ilipat sa teacher na ito?",
     "Section": "Section",
     "Close all": "Isara lahat",
     "Open all": "Buksan lahat",
+    "More options": "Iba pang option",
     "No gaps for students (strict)": "Walang gap para sa mga student (mahigpit)",
     "A section never has a free period between two classes. A build or a swap that leaves one is refused.":
         "Walang libreng period ang section sa pagitan ng dalawang class. Hindi tinatanggap ang build o swap na nag-iiwan nito.",
