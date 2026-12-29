@@ -243,3 +243,32 @@ def test_a_load_that_can_not_fit_says_which_teacher_and_keeps_the_timetable(admi
     assert answer.status_code == 400
     assert "Teacher One: A teacher has 35 periods a week to teach but only 30 are open." in answer.get_json()["error"]
     assert admin.get(f"/api/schedule/teachers/{t1}/grid").get_json() == before
+
+
+def test_a_teachers_subjects_are_edited_with_the_teacher(admin):
+    one, two, t1, t2, _ = setup(admin)
+    admin.put("/api/schedule/assignments", json={"section_id": one, "subject": "MATH", "teacher_id": t1, "per_week": 5,
+                                                 "per_day": 2, "days": [0, 1, 2], "days_must": True})
+
+    def save(*loads, **more):
+        loads = [dict(zip(("section_id", "subject", "per_week", "take"), item)) for item in loads]
+        return admin.put(f"/api/schedule/teachers/{t1}", json={"name": "Teacher One", "loads": loads, **more})
+
+    def has(teacher_id):
+        return {(a["section_id"], a["subject"]): a for a in admin.get("/api/schedule").get_json()["assignments"]
+                if a["teacher_id"] == teacher_id}
+
+    # MATH of 12-A gets fewer periods and keeps its days, MATH of 12-B goes, ART is new
+    assert save((one, "math", 4), (two, "ART", 2)).status_code == 200
+    assert {key: a["per_week"] for key, a in has(t1).items()} == {(one, "MATH"): 4, (two, "ART"): 2}
+    assert has(t1)[(one, "MATH")]["days"] == [0, 1, 2] and has(t1)[(one, "MATH")]["per_day"] == 2
+    # Teacher Two's SCI only moves when it is asked for, and a refused save changes nothing
+    refused = save((one, "SCI", 5), name="Changed")
+    assert refused.status_code == 400 and "SCI" in refused.get_json()["error"]
+    assert "Changed" not in admin.get("/api/schedule").get_data(as_text=True) and len(has(t1)) == 2
+    assert save((one, "SCI", 5, True)).status_code == 200
+    assert set(has(t1)) == {(one, "SCI")} and set(has(t2)) == {(two, "SCI")}
+    assert save((one, "SCI", 5), (one, "sci", 1)).status_code == 400  # twice
+    assert save((one, "SCI", None)).status_code == 400
+    # Without a list the subjects stay
+    assert admin.put(f"/api/schedule/teachers/{t1}", json={"name": "Teacher One"}).status_code == 200 and has(t1)

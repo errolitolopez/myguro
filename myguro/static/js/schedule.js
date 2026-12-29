@@ -209,12 +209,84 @@ function renderTeachers() {
     const right = el("div", "text-end flex-shrink-0");
     right.append(el("span", `badge ${load > room ? "text-bg-danger" : "text-bg-secondary"}`, t("{load} / {room} periods", { load, room })),
       el("div", "small text-body-secondary", hoursText(load)));
+    right.append(el("div", "small text-body-secondary bi bi-pencil", ` ${t("Edit")}`));
     if (load > room) right.append(el("div", "small text-danger", t("Too many")));
     row.append(left, right);
     row.addEventListener("click", () => openTeacherForm(teacher));
     return row;
   }));
 }
+
+// --- the subjects in the teacher's form: one row per section, saved together with the teacher
+
+// loadRow({section_id: 3, subject: "PEH", per_week: 2}) -> a row; a saved one keeps its subject and section (remove it
+// and add another to change those)
+function loadRow(assignment) {
+  const row = el("div", "row g-2 mb-2 align-items-center");
+  const subject = el("input", "form-control form-control-sm");
+  subject.maxLength = 30;
+  subject.placeholder = t("Subject");
+  subject.setAttribute("aria-label", t("Subject"));
+  subject.setAttribute("list", "load-subjects");
+  subject.dataset.field = "subject";
+  const section = el("select", "form-select form-select-sm");
+  section.setAttribute("aria-label", t("Section"));
+  section.append(new Option(t("Section"), ""), ...data.sections.map((item) => new Option(item.name, item.id)));
+  section.dataset.field = "section";
+  const perWeek = el("input", "form-control form-control-sm");
+  perWeek.type = "number";
+  perWeek.min = 1;
+  perWeek.max = SLOTS_A_WEEK();
+  perWeek.placeholder = t("A week");
+  perWeek.setAttribute("aria-label", t("Periods a week"));
+  perWeek.dataset.field = "week";
+  if (assignment) {
+    subject.value = assignment.subject;
+    section.value = String(assignment.section_id);
+    perWeek.value = assignment.per_week;
+    subject.disabled = true;
+    section.disabled = true;
+  }
+  const remove = el("button", "btn btn-sm btn-outline-danger bi bi-trash");
+  remove.type = "button";
+  remove.setAttribute("aria-label", assignment ? t("Remove {subject}", { subject: assignment.subject }) : t("Delete"));
+  remove.addEventListener("click", () => {
+    row.remove();
+    showLoadTotal();
+  });
+  [[subject, "col-12 col-sm-5"], [section, "col-6 col-sm-4"], [perWeek, "col-4 col-sm-2"], [remove, "col-2 col-sm-1"]]
+    .forEach(([field, width]) => {
+      const cell = el("div", width);
+      cell.append(field);
+      row.append(cell);
+    });
+  return row;
+}
+
+// The rows as the server takes them; a row left empty is skipped
+function readLoads() {
+  return [...byId("load-list").children].map((row) => {
+    const field = (name) => row.querySelector(`[data-field="${name}"]`).value.trim();
+    return { subject: field("subject").toUpperCase(), section_id: Number(field("section")) || null, per_week: Number(field("week")) || null };
+  }).filter((load) => load.subject || load.section_id || load.per_week);
+}
+
+// "24 / 30 periods · 20 h 0 min" while typing, red when it is more than the ticked boxes leave open
+function showLoadTotal() {
+  const load = readLoads().reduce((sum, item) => sum + (item.per_week || 0), 0);
+  const room = SLOTS_A_WEEK() - byId("blocked-table").querySelectorAll("input:checked").length;
+  const total = byId("load-total");
+  total.className = `small ${load > room ? "text-danger fw-semibold" : "text-body-secondary"}`;
+  total.textContent = [t("{load} / {room} periods", { load, room }), hoursText(load), load > room ? t("Too many") : ""].filter(Boolean).join(" · ");
+}
+
+byId("load-add").addEventListener("click", () => {
+  const row = loadRow(null);
+  byId("load-list").append(row);
+  row.querySelector("input").focus();
+});
+byId("load-list").addEventListener("input", showLoadTotal);
+byId("blocked-table").addEventListener("change", showLoadTotal);
 
 const teacherModal = () => bootstrap.Modal.getOrCreateInstance(byId("teacher-modal"));
 
@@ -254,6 +326,12 @@ function openTeacherForm(teacher) {
   });
   byId("blocked-table").replaceChildren(head, ...rows);
 
+  const mine = teacher ? data.assignments.filter((a) => a.teacher_id === teacher.id) : [];
+  mine.sort((a, b) => a.subject.localeCompare(b.subject));
+  byId("load-list").replaceChildren(...mine.map(loadRow));
+  byId("load-subjects").replaceChildren(...[...new Set(data.assignments.map((a) => a.subject))].sort().map((name) => new Option(name)));
+  showLoadTotal();
+
   byId("teacher-delete").classList.toggle("d-none", !teacher);
   hideError("teacher-form-error");
   teacherModal().show();
@@ -264,6 +342,15 @@ byId("teacher-modal").addEventListener("shown.bs.modal", () => byId("teacher-nam
 
 byId("teacher-form").addEventListener("submit", (event) => {
   event.preventDefault();
+  // A subject that another teacher has now moves to this one, but only after a yes
+  const loads = readLoads();
+  const taken = loads.map((load) => data.assignments.find((a) => a.section_id === load.section_id && a.subject === load.subject
+    && (!editingTeacher || a.teacher_id !== editingTeacher.id))).filter(Boolean);
+  if (taken.length) {
+    const names = taken.map((a) => `${(data.sections.find((s) => s.id === a.section_id) || {}).name} ${a.subject} (${teacherName(a.teacher_id)})`);
+    if (!window.confirm(t("Another teacher has these now: {list}. Move them to this teacher?", { list: names.join(", ") }))) return;
+    loads.forEach((load) => { load.take = true; });
+  }
   run(byId("teacher-save"), async () => {
     const number = (id) => (byId(id).value === "" ? null : Number(byId(id).value));
     const body = {
@@ -272,11 +359,13 @@ byId("teacher-form").addEventListener("submit", (event) => {
       max_gap: number("teacher-gap"),
       max_per_day: number("teacher-day"),
       blocked: [...byId("blocked-table").querySelectorAll("input:checked")].map((box) => [Number(box.dataset.day), Number(box.dataset.period)]),
+      loads,
     };
     const url = editingTeacher ? `/api/schedule/teachers/${editingTeacher.id}` : "/api/schedule/teachers";
     if (!await send(url, editingTeacher ? "PUT" : "POST", body, "teacher-form-error")) return;
     teacherModal().hide();
     await load();
+    if (data.built) showResult(t("Saved. Build the schedule again to use it."), data.problems);
   });
 });
 

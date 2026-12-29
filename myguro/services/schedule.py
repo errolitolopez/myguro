@@ -182,6 +182,7 @@ class ScheduleService(Service):
         self.check_account(user_id)
         teacher_id = self.schedule.add_teacher(name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
+        self.set_loads(teacher_id, data)
         # The name is a person's name, so the log only says that a teacher was added
         self.log("schedule.teacher_added", "settings", "Added a schedule teacher.", ("schedule_teacher", teacher_id, ""))
         self.commit()
@@ -193,8 +194,37 @@ class ScheduleService(Service):
         self.check_account(user_id, teacher_id)
         self.schedule.update_teacher(teacher_id, name, user_id, max_gap, max_per_day)
         self.schedule.set_blocked(teacher_id, blocked)
+        self.set_loads(teacher_id, data)
         self.log("schedule.teacher_changed", "settings", "Changed a schedule teacher.", ("schedule_teacher", teacher_id, ""))
         self.commit()
+
+    def set_loads(self, teacher_id, data):
+        """Make the teacher's subjects exactly data["loads"], a list of {section_id, subject, per_week}; no "loads" =
+        leave them. One that another teacher has is refused, unless its "take" is true: then it moves to this teacher.
+        The caller commits, so the teacher and all the subjects are saved together or not at all."""
+        if "loads" not in data:
+            return
+        loads = data["loads"]
+        if not isinstance(loads, list) or not all(isinstance(item, dict) for item in loads):
+            raise ValidationError("Choose the subjects again.")
+        wanted = {}
+        for item in loads:
+            section_id, subject, _, per_week, _ = clean_assignment({**item, "teacher_id": teacher_id, "per_day": None})
+            section = self.require_section(section_id)
+            if (section_id, subject) in wanted:
+                raise ValidationError(f"{section['name']} has {subject} twice in the list.")
+            before = self.schedule.assignment_of(section_id, subject)
+            if before and before["teacher_id"] != teacher_id and item.get("take") is not True:
+                raise ValidationError(f"{section['name']} already has {subject} with another teacher.")
+            wanted[(section_id, subject)] = per_week
+        for row in self.schedule.assignments():
+            if row["teacher_id"] == teacher_id and (row["section_id"], row["subject"]) not in wanted:
+                self.remove_assignment(row)
+        for (section_id, subject), per_week in wanted.items():
+            before = self.schedule.assignment_of(section_id, subject)
+            if not before or (before["teacher_id"], before["per_week"]) != (teacher_id, per_week):
+                self.save_assignment({"section_id": section_id, "subject": subject, "teacher_id": teacher_id,
+                                      "per_week": per_week})
 
     def delete_teacher(self, teacher_id):
         self.require_teacher(teacher_id)
@@ -205,12 +235,19 @@ class ScheduleService(Service):
         self.commit()
 
     def set_assignment(self, data):
-        """Add a subject to a section or change it. Without "days" or "periods" in data, the ones it has now are
-        kept. Returns the id."""
+        assignment_id = self.save_assignment(data)
+        self.commit()
+        return assignment_id
+
+    def save_assignment(self, data):
+        """Add a subject to a section or change it, without the commit. Without "days", "periods" or "per_day" in data,
+        the ones it has now are kept. Returns the id."""
         section_id, subject, teacher_id, per_week, per_day = clean_assignment(data)
         section = self.require_section(section_id)
         self.require_teacher(teacher_id)
         before = self.schedule.assignment_of(section_id, subject)
+        if "per_day" not in data and before:
+            per_day = before["per_day"]
         if "days" in data:
             chosen, must = clean_days(data)
         else:
@@ -232,17 +269,20 @@ class ScheduleService(Service):
             self.schedule.delete_slots_of(section_id, subject)
         self.log("schedule.assignment_set", "settings", f"Set {subject} for {section['name']}: {per_week} periods a week.",
                  ("schedule_section", section_id, section["name"]))
-        self.commit()
         return assignment_id
 
     def delete_assignment(self, assignment_id):
         row = self.schedule.assignment(assignment_id)
         if row is None:
             raise NotFoundError("Subject not found.")
-        self.schedule.delete_slots_of(row["section_id"], row["subject"])
-        self.schedule.delete_assignment(assignment_id)
-        self.log("schedule.assignment_deleted", "settings", f"Removed {row['subject']} from a schedule section.")
+        self.remove_assignment(row)
         self.commit()
+
+    def remove_assignment(self, row):
+        """Delete a subject of a section and its periods in the timetable, without the commit."""
+        self.schedule.delete_slots_of(row["section_id"], row["subject"])
+        self.schedule.delete_assignment(row["id"])
+        self.log("schedule.assignment_deleted", "settings", f"Removed {row['subject']} from a schedule section.")
 
     # --- the Excel file ------------------------------------------------------------------------------
 
