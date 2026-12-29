@@ -234,6 +234,7 @@ MESSAGES = {
     "Teacher not found.": "Hindi nahanap ang teacher.",
     "This teacher still has subjects. Remove or change those first.": "May mga subject pa ang teacher na ito. Alisin o palitan muna ang mga iyon.",
     # --- Schedule: days and sessions a day ---
+    "The schedule can not be built, so nothing was changed. {reasons}": "Hindi ma-build ang schedule, kaya walang binago. {reasons}",
     "Choose if students may have gaps.": "Piliin kung puwedeng may gap ang mga student.",
     "No timetable without gaps was found, so nothing was changed. Still with a gap: {where}. Build again, or loosen the days, periods or teacher limits.":
         "Walang nahanap na timetable na walang gap, kaya walang binago. May gap pa: {where}. I-build ulit, o luwagan ang mga araw, period o limit ng teacher.",

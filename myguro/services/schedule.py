@@ -1,6 +1,7 @@
 import random
 
-from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, days_needed, generate)
+from myguro.domain.schedule import (BREAK_AFTER, DAY_NAMES, DAYS, DEFAULT_RULES, PERIOD_TIMES, check, check_inputs, days_needed,
+                                    generate)
 from myguro.domain.schedule_import import PERIOD_MINUTES, ScheduleFile, tidy
 from myguro.domain.schedule_input import clean_whole, clean_assignment, clean_days, clean_periods, clean_section, clean_teacher
 from myguro.errors import NotFoundError, ValidationError, say
@@ -329,11 +330,17 @@ class ScheduleService(Service):
 
     def generate(self, data=None):
         """Build a new timetable from the data and the rules, replacing the old one (it becomes unpublished).
-        When students may have no gaps and none without gaps is found, it is refused and the old one stays.
+        Refused, with the old one kept, when the data can not fit (a teacher with too many periods, ...), or when
+        students may have no gaps and none without gaps is found.
         Returns the lessons that could not be placed and any problem with the data."""
         assignments, teachers = self.engine_input()
         if not assignments:
             raise ValidationError("Add the sections, teachers and their subjects first.")
+        names = {row["id"]: row["name"] for row in self.schedule.teachers()}
+        impossible = check_inputs(assignments, teachers, len(PERIOD_TIMES))
+        if impossible:  # no search can fix these, and a timetable with lessons missing only confuses
+            reasons = " ".join(self.describe(problem, names) for problem in impossible)
+            raise ValidationError(f"The schedule can not be built, so nothing was changed. {reasons}")
         seed = (data or {}).get("seed")
         if seed is None:
             seed = random.randrange(1, 10**6)
@@ -344,7 +351,6 @@ class ScheduleService(Service):
                                   "Build again, or loosen the days, periods or teacher limits.")
         self.schedule.replace_slots(result["slots"])
         self.settings.set(PUBLISHED_KEY, "0")
-        names = {row["id"]: row["name"] for row in self.schedule.teachers()}
         sections = {row["id"]: row["name"] for row in self.schedule.sections()}
         self.log("schedule.generated", "settings", f"Built the schedule: {len(result['slots'])} periods placed, "
                  f"{len(result['unplaced'])} not placed.")
@@ -353,7 +359,7 @@ class ScheduleService(Service):
             "placed": len(result["slots"]),
             "unplaced": [f"{sections.get(item['section_id'], '?')}: {item['subject']} ({names.get(item['teacher_id'], '?')})"
                          for item in result["unplaced"]],
-            "problems": [problem["message"] for problem in result["problems"]],
+            "problems": [],
         }
 
     def swap(self, data):

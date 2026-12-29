@@ -231,3 +231,15 @@ def test_students_have_no_gaps_unless_the_admin_allows_them(admin):
     assert admin.put("/api/schedule/rules", json=rules).status_code == 200
     assert admin.get("/api/schedule").get_json()["rules"]["no_student_gaps"] is False
     assert admin.post("/api/schedule/generate", json={"seed": 1}).status_code == 200
+
+
+def test_a_load_that_can_not_fit_says_which_teacher_and_keeps_the_timetable(admin):
+    one, _, t1, *_ = setup(admin)
+    admin.post("/api/schedule/generate", json={"seed": 1})
+    before = admin.get(f"/api/schedule/teachers/{t1}/grid").get_json()
+    third = add(admin, "sections", name="12-C")
+    give(admin, third, "ART", t1, 25)  # with 10 periods of MATH that is 35 of 30
+    answer = admin.post("/api/schedule/generate", json={"seed": 1})
+    assert answer.status_code == 400
+    assert "Teacher One: A teacher has 35 periods a week to teach but only 30 are open." in answer.get_json()["error"]
+    assert admin.get(f"/api/schedule/teachers/{t1}/grid").get_json() == before
