@@ -153,6 +153,10 @@ class ScheduleFile:
         for where, row in self.filled("load", rows, "teacher"):
             teacher = tidy(row["teacher"]) or teacher  # a blank name is the same teacher as the row above
             if not any(row[field] for field in ("subject", "count", "per_week", "sections")):
+                if teacher and row["teacher"]:  # a name alone: a teacher with no subjects (yet)
+                    if len(teacher) > MAX_NAME_LENGTH:
+                        problem(where, f"A name can be at most {MAX_NAME_LENGTH} characters.")
+                    self.add_teacher(teacher, where)
                 continue
             subject = tidy(row["subject"])
             if not teacher:
@@ -167,8 +171,7 @@ class ScheduleFile:
                 problem(where, f"A subject can be at most {MAX_SHORT_LENGTH} characters. Use a shorter name.")
             if row["minutes"] and row["minutes"] != str(PERIOD_MINUTES):
                 self.add(self.warnings, where, f"A period is {PERIOD_MINUTES} minutes. The minutes in this row are not used.")
-            self.teachers.setdefault(teacher, {"name": teacher, "user_id": None, "max_gap": None, "max_per_day": None,
-                                               "blocked": set(), "where": where})
+            self.add_teacher(teacher, where)
             per_week = parse_whole(row["per_week"], 1, MAX_PER_WEEK)
             if per_week is None:
                 problem(where, f"Sessions a week must be a whole number from 1 to {MAX_PER_WEEK}.")
@@ -191,6 +194,10 @@ class ScheduleFile:
                                                      "where": where}
         if not self.assignments and not self.errors:
             problem(("load", None), "There are no subjects.")
+
+    def add_teacher(self, name, where):
+        self.teachers.setdefault(name, {"name": name, "user_id": None, "max_gap": None, "max_per_day": None,
+                                        "blocked": set(), "where": where})
 
     def load_sections(self, where, text):
         """The names in a "Which sections" cell ("ALL GRADE 12 SECTIONS" too); [] after noting a problem."""

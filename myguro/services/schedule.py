@@ -370,7 +370,9 @@ class ScheduleService(Service):
         return {
             "load": [{"teacher": teacher, "subject": subject, "grade": grade, "count": len(names), "per_week": per_week,
                       "minutes": PERIOD_MINUTES, "sections": ", ".join(names), "per_day": per_day or None}
-                     for (teacher, subject, grade, per_week, per_day), names in sorted(load.items())],
+                     for (teacher, subject, grade, per_week, per_day), names in sorted(load.items())]
+                    # A teacher with no subjects is a name alone, so an import keeps them and their limits
+                    + [{"teacher": row["name"]} for row in teachers.values() if row["name"] not in {key[0] for key in load}],
             "sections": [{"section": row["name"], "grade": row["grade"], "strand": row["strand"], "room": row["room"],
                           "adviser": row["adviser"], "subjects": ", ".join(subjects.get(row["id"], []))}
                          for row in sections.values()],

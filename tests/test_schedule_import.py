@@ -60,6 +60,7 @@ def test_checking_saves_nothing_and_importing_replaces_everything(admin):
 
 def test_the_downloaded_data_imports_to_the_same_data(admin):
     send(admin, schedule_xlsx_bytes(rows()))
+    admin.post("/api/schedule/teachers", json={"name": "IDLE", "blocked": [[0, 0]]})  # no subjects, but a limit
     before = admin.get("/api/schedule").get_json()
     copy = admin.get("/schedule/data.xlsx").data
     assert send(admin, copy).get_json()["errors"] == []
