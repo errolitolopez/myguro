@@ -105,20 +105,29 @@ function emptyRow(text) {
 
 // --- subjects, in the lists and in the windows of a section and a teacher -----------------------
 
-// hoursText(5) -> "4 h 10 min": how long that many periods take
+// hoursText(5) -> "4 h 10 min", hoursText(6) -> "5 h": how long that many periods take
 function hoursText(periods) {
-  const minutes = periods * data.period_minutes;
-  return t("{hours} h {minutes} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+  const total = periods * data.period_minutes;
+  const hours = Math.floor(total / 60);
+  const minutes = total % 60;
+  return minutes ? t("{hours} h {minutes} min", { hours, minutes }) : t("{hours} h", { hours });
 }
 
-// The right side of a section's or teacher's row: "24 / 30 periods" and the hours, red when it is too many
-function loadBadge(load, room) {
-  const right = el("div", "text-end flex-shrink-0");
-  right.append(el("span", `badge ${load > room ? "text-bg-danger" : "text-bg-secondary"}`, t("{load} / {room} periods", { load, room })),
-    el("div", "small text-body-secondary", hoursText(load)));
-  right.append(el("div", "small text-body-secondary bi bi-pencil", ` ${t("Edit")}`));
-  if (load > room) right.append(el("div", "small text-danger", t("Too many")));
-  return right;
+// A section or a teacher in its list: the name, then only how many subjects and hours a week. A tap opens the rest.
+function loadListRow(name, assignments, room, open) {
+  const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2");
+  row.type = "button";
+  const load = assignments.reduce((sum, a) => sum + a.per_week, 0);
+  const left = el("div");
+  const summary = el("div", "small text-body-secondary",
+    `${plural(new Set(assignments.map((a) => a.subject)).size, "subject")} · ${hoursText(load)}`);
+  if (load > room) summary.append(el("span", "text-danger fw-semibold", ` · ${t("Too many")}`));
+  left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", name), summary);
+  const icon = el("span", "text-body-secondary bi bi-pencil");
+  icon.setAttribute("aria-hidden", "true");
+  row.append(left, icon);
+  row.addEventListener("click", open);
+  return row;
 }
 
 // The subject rows of a window, "section" or "teacher". In a section's window a row chooses the teacher, in a teacher's
@@ -210,33 +219,13 @@ byId("blocked-table").addEventListener("change", () => showLoadTotal("teacher"))
 
 // --- sections ----------------------------------------------------------------------------
 
-// One line for each subject of the section: "PEH: ERILIS · 2 periods, 1 h 40 min a week"
-function sectionSubjects(section) {
-  return data.assignments.filter((a) => a.section_id === section.id).map((a) => {
-    const line = el("div", "small text-body-secondary mt-1");
-    line.append(el("span", "text-body", `${a.subject}: `), teacherName(a.teacher_id),
-      ` · ${t("{periods} periods, {hours} a week", { periods: a.per_week, hours: hoursText(a.per_week) })}`);
-    return line;
-  });
-}
-
 function renderSections() {
   if (!data.sections.length) {
     byId("section-list").replaceChildren(emptyRow(t("No sections yet. Tap Add section.")));
     return;
   }
-  byId("section-list").replaceChildren(...data.sections.map((section) => {
-    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2 py-3");
-    row.type = "button";
-    const left = el("div");
-    left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", section.name),
-      el("div", "small text-body-secondary", [section.grade && t("Grade {grade}", { grade: section.grade }), section.strand, section.room && t("Room {room}", { room: section.room }),
-        section.adviser].filter(Boolean).join(" · ")));
-    left.append(...sectionSubjects(section));
-    row.append(left, loadBadge(periodsOf(section.id), SLOTS_A_WEEK()));
-    row.addEventListener("click", () => openSectionForm(section));
-    return row;
-  }));
+  byId("section-list").replaceChildren(...data.sections.map((section) => loadListRow(section.name,
+    data.assignments.filter((a) => a.section_id === section.id), SLOTS_A_WEEK(), () => openSectionForm(section))));
 }
 
 const sectionModal = () => bootstrap.Modal.getOrCreateInstance(byId("section-modal"));
@@ -281,45 +270,15 @@ byId("section-delete").addEventListener("click", () => {
 
 // --- teachers ----------------------------------------------------------------------------
 
-// One line for each subject the teacher has: "PEH: 12-HOPE (2), 12-CHARITY (5) · 7 periods, 5 h 50 min a week"
-function teacherSubjects(teacher) {
-  const subjects = new Map(); // subject -> its assignments, one per section
-  data.assignments.filter((a) => a.teacher_id === teacher.id).forEach((a) => {
-    subjects.set(a.subject, [...(subjects.get(a.subject) || []), a]);
-  });
-  const nameOf = (id) => (data.sections.find((section) => section.id === id) || {}).name || "";
-  return [...subjects].map(([subject, items]) => {
-    const line = el("div", "small text-body-secondary mt-1");
-    const total = items.reduce((sum, a) => sum + a.per_week, 0);
-    line.append(el("span", "text-body", `${subject}: `),
-      items.map((a) => `${nameOf(a.section_id)} (${a.per_week})`).sort().join(", "),
-      ` · ${t("{periods} periods, {hours} a week", { periods: total, hours: hoursText(total) })}`);
-    return line;
-  });
-}
-
 function renderTeachers() {
   if (!data.teachers.length) {
     byId("teacher-list").replaceChildren(emptyRow(t("No teachers yet. Tap Add teacher.")));
     return;
   }
-  byId("teacher-list").replaceChildren(...data.teachers.map((teacher) => {
-    const row = el("button", "list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-2 py-3");
-    row.type = "button";
-    const account = data.accounts.find((item) => item.id === teacher.user_id);
-    const left = el("div");
-    // The name is the only big, bold and colored text of the row, so the eye finds it first
-    left.append(el("div", "fs-5 fw-bold text-primary-emphasis lh-sm", teacher.name),
-      el("div", "small text-body-secondary", [account ? t("Account {username}", { username: account.username }) : t("No account linked"),
-        teacher.blocked.length ? `${plural(teacher.blocked.length, "period")} unavailable` : ""].filter(Boolean).join(" · ")));
-    const load = data.assignments.filter((a) => a.teacher_id === teacher.id).reduce((sum, a) => sum + a.per_week, 0);
-    left.append(...teacherSubjects(teacher));
-    // The most they can teach: every period of the week without the ones they can not
-    const room = SLOTS_A_WEEK() - teacher.blocked.length;
-    row.append(left, loadBadge(load, room));
-    row.addEventListener("click", () => openTeacherForm(teacher));
-    return row;
-  }));
+  // The most a teacher can teach: every period of the week without the ones they can not
+  byId("teacher-list").replaceChildren(...data.teachers.map((teacher) => loadListRow(teacher.name,
+    data.assignments.filter((a) => a.teacher_id === teacher.id), SLOTS_A_WEEK() - teacher.blocked.length,
+    () => openTeacherForm(teacher))));
 }
 
 const teacherModal = () => bootstrap.Modal.getOrCreateInstance(byId("teacher-modal"));
