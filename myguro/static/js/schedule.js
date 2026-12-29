@@ -196,7 +196,7 @@ function showLoadTotal(kind) {
   total.textContent = [t("{load} / {room} periods", { load, room }), hoursText(load), load > room ? t("Too many") : ""].filter(Boolean).join(" · ");
 }
 
-// Fills the subject rows of a window with these assignments, and closes its "More options"
+// Fills the subject rows of a window with these assignments, and closes the settings under them
 function openLoads(kind, assignments) {
   const sorted = [...assignments].sort((a, b) => a.subject.localeCompare(b.subject));
   byId(`${kind}-load-list`).replaceChildren(...sorted.map((assignment) => loadRow(kind, assignment)));

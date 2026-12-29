@@ -380,7 +380,8 @@ ADMIN = {
     "Section": "Section",
     "Close all": "Isara lahat",
     "Open all": "Buksan lahat",
-    "More options": "Iba pang option",
+    "Teacher limits and account": "Mga limit at account ng teacher",
+    "Grade, room and adviser": "Grade, room at adviser",
     "No gaps for students (strict)": "Walang gap para sa mga student (mahigpit)",
     "A section never has a free period between two classes. A build or a swap that leaves one is refused.":
         "Walang libreng period ang section sa pagitan ng dalawang class. Hindi tinatanggap ang build o swap na nag-iiwan nito.",

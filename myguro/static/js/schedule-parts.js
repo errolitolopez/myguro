@@ -1,6 +1,6 @@
 // Schedule page (admin): the parts open and close from their titles, and this browser remembers which are closed.
 
-// Only in <main>: the windows have a "More options" that opens the same way but is not a part of the page
+// Only in <main>: the windows have settings that open the same way but are not parts of the page
 const CLOSED_PARTS_KEY = "myguro-schedule-closed";
 const partToggles = [...document.querySelectorAll("main .part-toggle")];
 const partOf = (toggle) => document.querySelector(toggle.dataset.bsTarget);
